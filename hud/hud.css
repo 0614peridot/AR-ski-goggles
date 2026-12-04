@@ -5,6 +5,10 @@
   position: absolute; left: 50%; top: 0; width: 1920px; height: 1080px;
   transform-origin: 50% 0; transform: translateX(-50%) scale(var(--hud-scale, 1));
 }
+/* Head-locked UI sits a little below the storyboard position so it stays inside the comfortable field of view
+ * in the headset (≈ 17° → 13° above eye level). The world layer (AR path, markers) is not shifted. */
+.hud-stage { --hud-drop: 100px; }
+.hud-slot--status, .hud-slot--stack { translate: 0 var(--hud-drop); }
 /* Status bar: y=58, rendered at 5/6 scale in every storyboard frame. */
 .hud-slot--status { position: absolute; top: 58px; left: 0; right: 0; display: flex; justify-content: center; }
 .hud-slot--status > * { transform: scale(0.8333); transform-origin: 50% 0; }

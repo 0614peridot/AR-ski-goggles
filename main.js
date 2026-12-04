@@ -82,16 +82,26 @@ const voiceStatus = document.getElementById('voice-status');
 const VOICE_LABEL = {
   unsupported: 'Voice: not supported in this browser — press C instead',
   off: 'Voice off — V to turn on',
+  loading: 'Loading speech model… (first time ~40 MB)',
   listening: 'Listening — say “confirm” or a button label',
   denied: 'Microphone blocked — allow it in the address bar',
   error: 'Voice error',
 };
+let heardTimer = null;
 const voice = createVoice({
+  // ?voice=web uses the browser's built-in recogniser instead of the on-device Vosk model.
+  engine: params.get('voice') === 'web' ? 'web' : 'vosk',
   phrases: [...REPORT_PHRASES, ...HELP_PHRASES],
   onCommand: (cmd) => scenario.command(cmd),
   onState: (state, detail) => {
     voiceStatus.dataset.state = state;
     voiceStatus.textContent = VOICE_LABEL[state] + (state === 'error' && detail ? ` (${detail})` : '');
+  },
+  // Show what the recogniser heard, so it's clear the mic works even when no command matched.
+  onHeard: (text) => {
+    voiceStatus.textContent = `Heard: “${text}”`;
+    clearTimeout(heardTimer);
+    heardTimer = setTimeout(() => { if (voiceStatus.dataset.state === 'listening') voiceStatus.textContent = VOICE_LABEL.listening; }, 2500);
   },
 });
 if (voice.supported) voiceStatus.textContent = 'Click or press any key to turn on the mic (say “confirm”)';

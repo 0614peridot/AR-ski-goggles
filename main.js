@@ -6,6 +6,7 @@ import { createVoice } from './hud/voice.js';
 import { REPORT_PHRASES } from './hud/report-scenario.js';
 import { HELP_PHRASES } from './hud/help-scenario.js';
 import { createXrHud, bindXrInput } from './hud/xr-hud.js';
+import { createSlopeEnvironment } from './env/slope.js';
 
 // ---------- HUD (head-locked UI · scenario 1 Call from HQ → scenario 2 Find the spot) ----------
 const params = new URLSearchParams(location.search);
@@ -59,9 +60,14 @@ renderer.xr.setReferenceSpaceType('local');
 document.body.appendChild(renderer.domElement);
 document.body.appendChild(VRButton.createButton(renderer));
 
+// ?env=360 = the original 360° photo/video sphere; default = the 3D slope (env/slope.js).
+const use360 = params.get('env') === '360';
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
-scene.add(camera); // the XR HUD plane is a child of the camera (head-locked)
+const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, use360 ? 1000 : 7000);
+// rig = where the skier is; the camera inside it turns freely (drag / headset) and carries the head-locked HUD plane.
+const rig = new THREE.Group();
+rig.add(camera);
+scene.add(rig);
 
 // ---------- HUD inside the headset ----------
 // DOM overlays are invisible in immersive VR, so the same HUD is rasterised onto a head-locked plane.
@@ -100,11 +106,7 @@ window.addEventListener('pointerdown', armVoice, { once: true });
 window.addEventListener('keydown', (e) => { if (e.key !== 'v' && e.key !== 'V') armVoice(); }, { once: true });
 window.addEventListener('keydown', (e) => { if ((e.key === 'v' || e.key === 'V') && !e.repeat) voice.toggle(); });
 
-// ---------- 360 environment sphere ----------
-const geometry = new THREE.SphereGeometry(500, 96, 48);
-geometry.scale(-1, 1, 1); // look at the inside of the sphere
-
-const material = new THREE.MeshBasicMaterial();
+// ---------- Environment ----------
 const hideLoading = () => {
   const loading = document.getElementById('loading');
   if (!loading) return;
@@ -112,35 +114,44 @@ const hideLoading = () => {
   startHud();
   setTimeout(() => loading.remove(), 400);
 };
-const useTexture = (texture) => {
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
-  material.map = texture;
-  material.needsUpdate = true;
-  hideLoading();
-};
+let environment = null; // 360 sphere (use360)
+let slope = null;       // 3D slope (default)
+if (use360) setup360(); else { slope = createSlopeEnvironment({ scene, rig }); hideLoading(); }
 
-// Still photo first (instant), then swap to the 10-second looping video once it can play.
-new THREE.TextureLoader().load('./ski-360.png', (tex) => { if (!material.map) useTexture(tex); });
+function setup360() {
+  const geometry = new THREE.SphereGeometry(500, 96, 48);
+  geometry.scale(-1, 1, 1); // look at the inside of the sphere
+  const material = new THREE.MeshBasicMaterial();
+  const useTexture = (texture) => {
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    material.map = texture;
+    material.needsUpdate = true;
+    hideLoading();
+  };
 
-const video = document.createElement('video');
-video.src = './ski-360-loop.mp4';
-video.loop = true;
-video.muted = true;
-video.playsInline = true;
-video.crossOrigin = 'anonymous';
-video.addEventListener('canplay', () => video.play().catch(() => {}), { once: true });
-video.addEventListener('playing', () => {
-  if (!(material.map instanceof THREE.VideoTexture)) useTexture(new THREE.VideoTexture(video));
-});
-// Some browsers block autoplay until the first interaction (e.g. entering VR).
-const resume = () => { if (video.paused && video.readyState >= 2) video.play().catch(() => {}); };
-window.addEventListener('pointerdown', resume);
-renderer.xr.addEventListener('sessionstart', resume);
+  // Still photo first (instant), then swap to the 10-second looping video once it can play.
+  new THREE.TextureLoader().load('./ski-360.png', (tex) => { if (!material.map) useTexture(tex); });
 
-const environment = new THREE.Mesh(geometry, material);
-environment.rotation.y = -Math.PI / 2; // centre of the image (down the slope) faces forward
-scene.add(environment);
+  const video = document.createElement('video');
+  video.src = './ski-360-loop.mp4';
+  video.loop = true;
+  video.muted = true;
+  video.playsInline = true;
+  video.crossOrigin = 'anonymous';
+  video.addEventListener('canplay', () => video.play().catch(() => {}), { once: true });
+  video.addEventListener('playing', () => {
+    if (!(material.map instanceof THREE.VideoTexture)) useTexture(new THREE.VideoTexture(video));
+  });
+  // Some browsers block autoplay until the first interaction (e.g. entering VR).
+  const resume = () => { if (video.paused && video.readyState >= 2) video.play().catch(() => {}); };
+  window.addEventListener('pointerdown', resume);
+  renderer.xr.addEventListener('sessionstart', resume);
+
+  environment = new THREE.Mesh(geometry, material);
+  environment.rotation.y = -Math.PI / 2; // centre of the image (down the slope) faces forward
+  scene.add(environment);
+}
 
 // ---------- Desktop / mobile look controls (drag + wheel zoom) ----------
 let yaw = 0;
@@ -184,13 +195,16 @@ window.addEventListener('resize', () => {
 
 // ---------- Loop ----------
 const headPosition = new THREE.Vector3();
+const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => {
+  const dt = clock.getDelta();
+  // The slope moves the rig down the run and suggests a downhill gaze for the flat screen.
+  const lookDown = slope ? slope.update(dt) : 0;
   if (!renderer.xr.isPresenting) {
-    camera.rotation.set(pitch, yaw, 0, 'YXZ');
+    camera.rotation.set(pitch + lookDown, yaw, 0, 'YXZ');
   } else {
     // Keep the panorama centred on the head so walking around doesn't break the illusion.
-    renderer.xr.getCamera().getWorldPosition(headPosition);
-    environment.position.copy(headPosition);
+    if (environment) { renderer.xr.getCamera().getWorldPosition(headPosition); environment.position.copy(headPosition); }
     pollXrInput();
   }
   xrHud.update();

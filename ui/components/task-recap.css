@@ -1,0 +1,13 @@
+/* Task Recap — Figma 278:2265. Header (24px check in status/available + Heading 3 + caption) and a row of Info Chips. */
+.ds-task-recap {
+  display: inline-flex; flex-direction: column; align-items: flex-start; gap: var(--space-300);
+  padding: var(--space-400);
+  border-radius: var(--radius-800);
+  background: var(--color-bg-container);
+}
+.ds-task-recap__header { display: flex; align-items: center; gap: var(--space-300); }
+.ds-task-recap__header > .icon { color: var(--color-status-available); }
+.ds-task-recap__text { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-100); white-space: nowrap; }
+.ds-task-recap__title   { margin: 0; color: var(--color-text-primary); }
+.ds-task-recap__caption { margin: 0; color: var(--color-text-secondary); }
+.ds-task-recap__chips { display: flex; align-items: flex-start; gap: var(--space-200); }

@@ -1,0 +1,14 @@
+/* Report Card — Figma 270:1951. Attachment (.ds-attachment) and button row (.ds-actions) come from voice-note.css;
+ * the severity dot colour comes from StatusDot tones via SEVERITY_TONE (severity-selector.js). */
+.ds-report-card {
+  display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-300);
+  width: 520px; padding: var(--space-300); box-sizing: border-box;
+  border-radius: var(--radius-1000);
+  background: var(--color-bg-container);
+  color: var(--color-text-primary);
+}
+.ds-report-card__content { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-300); align-self: stretch;
+  padding: var(--space-200) var(--space-300) 0; }
+.ds-report-card__header { display: flex; align-items: center; gap: var(--space-150); }
+.ds-report-card__eyebrow { margin: 0; color: var(--color-text-secondary); white-space: nowrap; }
+.ds-report-card__title { margin: 0; color: var(--color-text-primary); }

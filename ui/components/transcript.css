@@ -1,0 +1,15 @@
+/* Transcript — Figma 218:923. Live call transcript: mic header (caption, secondary), Transcript Lines, optional Info Chip.
+ * Newest line = current, earlier lines = past. */
+.ds-transcript {
+  display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-300);
+  width: 640px; box-sizing: border-box; overflow: hidden;
+  padding: var(--space-400);
+  border-radius: var(--radius-800);
+  background: var(--color-bg-container);
+  color: var(--color-text-primary);
+}
+.ds-transcript__header { display: flex; align-items: center; gap: var(--space-150); }
+.ds-transcript__header .icon { color: var(--color-status-available); }
+.ds-transcript__title { margin: 0; color: var(--color-text-secondary); white-space: nowrap; }
+.ds-transcript__lines { display: flex; flex-direction: column; gap: var(--space-300); align-self: stretch; }
+.ds-transcript__lines .ds-transcript-line { width: 100%; }

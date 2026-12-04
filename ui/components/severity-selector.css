@@ -1,0 +1,17 @@
+/* Severity Selector — Figma 270:1950. Level: low | med | high | critical (data-level on the root, switch with el.setLevel()).
+ * The selected level is a focused Button (inverted white); the others are default Buttons.
+ * Severity dot colours come from StatusDot tones via SEVERITY_TONE: low = available, med = warning, high = caution (hud/orange), critical = danger. */
+.ds-severity-selector {
+  display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-300);
+  width: 520px; padding: var(--space-300); box-sizing: border-box;
+  border-radius: var(--radius-1000);
+  background: var(--color-bg-container);
+  color: var(--color-text-primary);
+}
+.ds-severity-selector__content { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-200); padding-inline: var(--space-300); }
+.ds-severity-selector__note { margin: 0; color: var(--color-text-secondary); white-space: nowrap; }
+.ds-severity-selector__levels { display: flex; align-items: flex-start; gap: var(--space-200); align-self: stretch; }
+.ds-severity-selector__option { flex: 1 0 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: var(--space-200); }
+.ds-severity-selector__button { width: 100%; min-width: 0; padding: var(--space-200); }
+.ds-severity-selector__hint { display: flex; justify-content: center; align-self: stretch; }
+

@@ -1,0 +1,6 @@
+/* Status Dot — 8px live indicator. Tone maps to the status/* semantic colors. */
+.ds-status-dot { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: var(--radius-full); background: var(--color-status-available); }
+.ds-status-dot[data-tone="danger"]  { background: var(--color-status-danger); }
+.ds-status-dot[data-tone="warning"] { background: var(--color-status-warning); }
+.ds-status-dot[data-tone="caution"] { background: var(--hud-orange); } /* high severity */
+.ds-status-dot[data-tone="offline"] { background: var(--color-status-offline); }

@@ -1,0 +1,3 @@
+/* Menu — Figma 195:330. Horizontal dial carousel; slots overlap by 16px (space/negative-400). */
+.ds-menu { display: flex; align-items: center; gap: var(--space-0); width: max-content; }
+.ds-menu > .ds-menu-item + .ds-menu-item { margin-left: var(--space-negative-400); }

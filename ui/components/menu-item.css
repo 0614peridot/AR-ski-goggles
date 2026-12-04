@@ -1,0 +1,21 @@
+/* Menu Item — Figma 195:84. One slot of the dial carousel.
+ * focused: bg/container pill, 60px Icon Button + Heading 3 title + caption hint.
+ * near-*:  104×76, gradient bg/container → bg/clear fading outward, icon button at 80% opacity.
+ * far-*:   60×60, same gradient, small (46px) icon button, whole slot at 59% opacity. */
+.ds-menu-item {
+  display: flex; align-items: center; flex: none; box-sizing: border-box;
+  border-radius: var(--radius-full);
+  background: var(--color-bg-container);
+  color: var(--color-text-primary);
+}
+.ds-menu-item[data-position="focused"] { gap: var(--space-400); padding: var(--space-200) var(--space-600) var(--space-200) var(--space-200); }
+.ds-menu-item[data-position^="near"] { width: 104px; height: 76px; padding: var(--space-200); }
+.ds-menu-item[data-position="near-left"]  { padding-right: var(--space-900); background: linear-gradient(to right, var(--color-bg-container), var(--color-bg-clear)); }
+.ds-menu-item[data-position="near-right"] { padding-left:  var(--space-900); background: linear-gradient(to right, var(--color-bg-clear), var(--color-bg-container)); }
+.ds-menu-item[data-position^="near"] .ds-menu-item__button { opacity: 0.8; }
+.ds-menu-item[data-position^="far"] { width: 60px; height: 60px; padding: var(--space-150); opacity: 0.59; }
+.ds-menu-item[data-position="far-left"]  { background: linear-gradient(to right, var(--color-bg-container), var(--color-bg-clear)); }
+.ds-menu-item[data-position="far-right"] { background: linear-gradient(to right, var(--color-bg-clear), var(--color-bg-container)); }
+
+.ds-menu-item__text { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-100); overflow: hidden; white-space: nowrap; }
+.ds-menu-item__title, .ds-menu-item__description { margin: 0; color: inherit; }

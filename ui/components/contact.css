@@ -1,0 +1,20 @@
+/* Contact — Figma 194:230. Colleague row: 12px status dot · name (Body Strong) + detail (caption) · small voice Button.
+ * Default = bg/item, action Disabled (inset). Focused = bg/selected (inverted), action Inverse. Offline = bg/item-subtle, disabled text, no action. */
+.ds-contact {
+  display: flex; align-items: center; gap: var(--space-250);
+  width: 339px; min-height: 52px; box-sizing: border-box;
+  padding: var(--space-100) var(--space-100) var(--space-100) var(--space-400);
+  border-radius: var(--radius-full);
+  background: var(--color-bg-item);
+  --ds-contact-primary: var(--color-text-primary);
+  --ds-contact-secondary: var(--color-text-secondary);
+}
+.ds-contact[data-state="focused"] { background: var(--color-bg-selected);
+  --ds-contact-primary: var(--color-text-on-selected); --ds-contact-secondary: var(--color-text-on-selected-secondary); }
+.ds-contact[data-status="offline"] { background: var(--color-bg-item-subtle); --ds-contact-primary: var(--color-text-disabled); }
+
+.ds-contact .ds-status-dot { width: 12px; height: 12px; }
+.ds-contact__text { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-0); flex: 1 0 0; min-width: 1px; overflow: hidden; white-space: nowrap; }
+.ds-contact__name   { margin: 0; color: var(--ds-contact-primary); }
+.ds-contact__detail { margin: 0; color: var(--ds-contact-secondary); }
+.ds-contact__action { flex: none; }

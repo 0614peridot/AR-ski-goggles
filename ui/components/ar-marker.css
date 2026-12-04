@@ -1,0 +1,23 @@
+/* AR Marker — Figma 226:1309
+ * Anchor (48px badge + 2×96px beam) and a bg/container label (radius-400, 8px 12px) holding a Text Stack.
+ * Badge fill by type: destination = bg/selected, incident = status/danger, colleague = status/available. */
+.ds-ar-marker { display: inline-flex; align-items: flex-start; gap: var(--space-300); }
+.ds-ar-marker__anchor { display: flex; flex-direction: column; align-items: center; flex: none; }
+.ds-ar-marker__badge {
+  display: flex; align-items: center; justify-content: center; flex: none;
+  width: 48px; height: 48px;
+  border-radius: var(--radius-full);
+  background: var(--color-bg-selected);
+  color: var(--color-text-on-selected);
+}
+.ds-ar-marker__badge .icon { --icon-size: 28px; color: inherit; }
+.ds-ar-marker[data-type="incident"]  .ds-ar-marker__badge { background: var(--color-status-danger);    color: var(--color-text-primary); }
+.ds-ar-marker[data-type="colleague"] .ds-ar-marker__badge { background: var(--color-status-available); color: var(--color-text-on-selected); }
+.ds-ar-marker__beam { width: 2px; height: 96px; flex: none; background: var(--color-text-secondary); }
+.ds-ar-marker__label {
+  display: flex; align-items: flex-start; flex: none;
+  padding: var(--space-200) var(--space-300);
+  border-radius: var(--radius-400);
+  background: var(--color-bg-container);
+  white-space: nowrap;
+}

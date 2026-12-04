@@ -1,0 +1,10 @@
+/* Info Chip — Figma 218:788. Pill with a 20px icon and a Body Strong label (location, distance…). */
+.ds-info-chip {
+  display: inline-flex; align-items: center; gap: var(--space-150);
+  padding: var(--space-150) var(--space-300);
+  border-radius: var(--radius-full);
+  background: var(--color-bg-item);
+  color: var(--color-text-primary);
+  white-space: nowrap;
+}
+.ds-info-chip .icon { color: inherit; }

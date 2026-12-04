@@ -1,0 +1,17 @@
+/* Capture Panel — Figma 270:1575
+ * bg/container pill, 8px padding, 32px between Info and Actions. Info: 16px gap; Actions: 8px gap.
+ * Captured: photo thumbnail 96px wide, stretched to the row height, radius-800. */
+.ds-capture-panel {
+  display: inline-flex; align-items: center; gap: var(--space-800);
+  padding: var(--space-200);
+  border-radius: var(--radius-full);
+  background: var(--color-bg-container);
+  white-space: nowrap;
+}
+.ds-capture-panel__info { display: flex; align-items: center; gap: var(--space-400); flex: none; align-self: stretch; }
+.ds-capture-panel__actions { display: flex; align-items: center; gap: var(--space-200); flex: none; }
+.ds-capture-panel__thumbnail {
+  display: block; flex: none; align-self: stretch;
+  width: 96px; height: auto; object-fit: cover;
+  border-radius: var(--radius-800);
+}

@@ -1,0 +1,18 @@
+/* Nav Panel — Figma 226:1268
+ * Expanded: bg/inset pill, 8px 32px 8px 8px, 16px gap (IconButton + Text Stack).
+ * Compact:  bg/container pill, 8px 16px 8px 12px, 8px gap (24px icon + Body line). */
+.ds-nav-panel {
+  display: inline-flex; align-items: center; box-sizing: border-box;
+  gap: var(--space-400);
+  padding: var(--space-200) var(--space-800) var(--space-200) var(--space-200);
+  border-radius: var(--radius-full);
+  background: var(--color-bg-inset);
+  color: var(--color-text-primary);
+  white-space: nowrap;
+}
+.ds-nav-panel[data-state="compact"] {
+  gap: var(--space-200);
+  padding: var(--space-200) var(--space-400) var(--space-200) var(--space-300);
+  background: var(--color-bg-container);
+}
+.ds-nav-panel > .icon { color: inherit; }

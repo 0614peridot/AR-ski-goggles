@@ -1,0 +1,25 @@
+/* Voice Note — Figma 270:1623. State: recording (mic + red live dot + timer) | saved (check + timer).
+ * Also hosts the shared blocks used by Report Card: .ds-attachment (photo + quote) and .ds-actions (two voice buttons). */
+.ds-voice-note {
+  display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-300);
+  width: 640px; padding: var(--space-400); box-sizing: border-box;
+  border-radius: var(--radius-800);
+  background: var(--color-bg-container);
+  color: var(--color-text-primary);
+}
+.ds-voice-note__header { display: flex; align-items: center; gap: var(--space-150); color: var(--color-text-secondary); }
+.ds-voice-note__header .icon { color: var(--color-text-primary); }
+.ds-voice-note__meta { margin: 0; color: var(--color-text-secondary); white-space: nowrap; }
+.ds-voice-note__footer { display: flex; align-items: center; justify-content: space-between; gap: var(--space-300); align-self: stretch; }
+
+/* Shared: thumbnail + quote */
+.ds-attachment { display: flex; align-items: flex-start; gap: var(--space-400); align-self: stretch; }
+.ds-attachment__thumb { flex: none; display: block; width: 160px; height: 100px; object-fit: cover; border-radius: var(--radius-400); }
+.ds-attachment--small .ds-attachment__thumb { width: 128px; height: 80px; }
+/* The quote is a TranscriptLine that fills the remaining width. */
+.ds-attachment .ds-transcript-line { flex: 1 0 0; width: auto; min-width: 0; }
+.ds-attachment .ds-transcript-line__text { overflow-wrap: break-word; }
+
+/* Shared: two equal voice buttons */
+.ds-actions { display: flex; align-items: flex-start; gap: var(--space-200); align-self: stretch; }
+.ds-actions > .ds-button { flex: 1 0 0; }

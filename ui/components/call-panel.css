@@ -1,0 +1,11 @@
+/* Call Panel — Figma 218:915
+ * State: incoming (“Dismiss” + focused “Pick up”) | connecting (caption “Connecting…”) | active (green dot + timer).
+ * Composes .ds-icon-button, .ds-text-stack, .ds-button, .ds-status-dot. */
+.ds-call-panel {
+  display: inline-flex; align-items: center; gap: var(--space-800);
+  padding: var(--space-200);
+  border-radius: var(--radius-full);
+  background: var(--color-bg-container);
+}
+.ds-call-panel__caller  { display: flex; align-items: center; gap: var(--space-400); overflow: hidden; white-space: nowrap; }
+.ds-call-panel__actions { display: flex; align-items: center; gap: var(--space-200); }

@@ -1,0 +1,5 @@
+/* Transcript Line — Figma 218:922. State: current (latest line, text/primary) | past (earlier line, text/disabled). */
+.ds-transcript-line { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-100); width: 592px; }
+.ds-transcript-line__speaker { margin: 0; color: var(--color-text-secondary); white-space: nowrap; }
+.ds-transcript-line__text    { margin: 0; color: var(--color-text-primary); min-width: 100%; }
+.ds-transcript-line[data-state="past"] .ds-transcript-line__text { color: var(--color-text-disabled); }

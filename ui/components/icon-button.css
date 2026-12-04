@@ -1,0 +1,14 @@
+/* Icon Button — Figma 193:59
+ * Default = bg/item. Focused = bg/selected with ink icon — focus is shown by inverting the fill, never by a border. */
+.ds-icon-button {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 60px; height: 60px; padding: 0; border: 0;
+  border-radius: var(--radius-full);
+  background: var(--color-bg-item);
+  color: var(--color-text-primary);
+  cursor: pointer;
+}
+.ds-icon-button .icon { color: inherit; }
+.ds-icon-button--small { width: 46px; height: 46px; }
+.ds-icon-button--small .icon { --icon-size: 26px; }
+.ds-icon-button[data-state="focused"] { background: var(--color-bg-selected); color: var(--color-text-on-selected); }

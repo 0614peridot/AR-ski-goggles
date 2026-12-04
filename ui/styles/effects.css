@@ -1,0 +1,40 @@
+/* Effect styles — mirror Figma local effect styles.
+ * Shadow layers are exposed as variables so components can compose them (box-shadow: var(--shadow-400)). */
+:root {
+  --shadow-100: 0 var(--depth-025) var(--blur-100) 0 var(--black-alpha-5);
+  --shadow-200: 0 var(--depth-025) var(--blur-100) 0 var(--black-alpha-5),
+                0 var(--depth-025) var(--blur-100) 0 var(--black-alpha-10);
+  --shadow-300: 0 var(--depth-100) var(--blur-100) var(--depth-negative-025) var(--black-alpha-5),
+                0 var(--depth-100) var(--blur-100) var(--depth-negative-025) var(--black-alpha-10);
+  --shadow-400: 0 var(--depth-100) var(--blur-100) var(--depth-negative-100) var(--black-alpha-5),
+                0 var(--depth-400) var(--depth-800) var(--depth-negative-100) var(--black-alpha-10);
+  --shadow-500: 0 var(--depth-100) var(--blur-100) var(--depth-negative-100) var(--black-alpha-5),
+                0 var(--depth-400) var(--depth-400) var(--depth-negative-200) var(--black-alpha-10);
+  --shadow-600: 0 var(--depth-400) var(--depth-800) var(--depth-negative-200) var(--black-alpha-40);
+
+  --inner-shadow-100: inset 0 var(--depth-025) var(--blur-100) 0 var(--black-alpha-5);
+  --inner-shadow-200: inset 0 var(--depth-025) var(--blur-100) 0 var(--black-alpha-5);
+  --inner-shadow-300: inset 0 var(--depth-100) var(--blur-100) var(--depth-negative-025) var(--black-alpha-5);
+  --inner-shadow-400: inset 0 var(--depth-400) var(--depth-800) var(--depth-negative-100) var(--black-alpha-10);
+  --inner-shadow-500: inset 0 var(--depth-400) var(--depth-400) var(--depth-negative-200) var(--black-alpha-10);
+  --inner-shadow-600: inset 0 var(--depth-400) var(--depth-800) var(--depth-negative-200) var(--black-alpha-40);
+
+  /* Figma blur radius ≈ CSS blur(); background blur = backdrop-filter. */
+  --blur-overlay: blur(var(--blur-100));
+  --blur-glass:   blur(var(--blur-100));
+  --blur-layer:   blur(var(--blur-100));
+}
+.shadow-100 { box-shadow: var(--shadow-100); }
+.shadow-200 { box-shadow: var(--shadow-200); }
+.shadow-300 { box-shadow: var(--shadow-300); }
+.shadow-400 { box-shadow: var(--shadow-400); }
+.shadow-500 { box-shadow: var(--shadow-500); }
+.shadow-600 { box-shadow: var(--shadow-600); }
+.inner-shadow-100 { box-shadow: var(--inner-shadow-100); }
+.inner-shadow-200 { box-shadow: var(--inner-shadow-200); }
+.inner-shadow-300 { box-shadow: var(--inner-shadow-300); }
+.inner-shadow-400 { box-shadow: var(--inner-shadow-400); }
+.inner-shadow-500 { box-shadow: var(--inner-shadow-500); }
+.inner-shadow-600 { box-shadow: var(--inner-shadow-600); }
+.blur-overlay, .blur-glass { -webkit-backdrop-filter: var(--blur-glass); backdrop-filter: var(--blur-glass); }
+.blur-layer { filter: var(--blur-layer); }

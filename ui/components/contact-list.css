@@ -1,0 +1,13 @@
+/* Contact List — Figma 278:2159. bg/container panel (radius 40), header + Contact rows (full width) + "View more" solid button. */
+.ds-contact-list {
+  display: flex; flex-direction: column; align-items: center; gap: var(--space-200);
+  width: 363px; box-sizing: border-box;
+  padding: var(--space-300);
+  border-radius: var(--radius-1000);
+  background: var(--color-bg-container);
+}
+.ds-contact-list__header { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-100); align-self: stretch; padding: var(--space-250); white-space: nowrap; }
+.ds-contact-list__title    { margin: 0; color: var(--color-text-primary); }
+.ds-contact-list__subtitle { margin: 0; color: var(--color-text-secondary); }
+.ds-contact-list__list { display: flex; flex-direction: column; gap: var(--space-200); align-self: stretch; }
+.ds-contact-list__list > .ds-contact { width: 100%; }

@@ -1,0 +1,25 @@
+/* Button — Figma 194:147
+ * Voice-label button: write the label in quotes; saying it equals pressing it.
+ * State: default | focused (inverted white, R-dial target) | disabled (inset on an unfocused row)
+ *        | inverse (inside a focused white row) | solid (small utility, e.g. "View more"). */
+.ds-button {
+  display: inline-flex; align-items: center; justify-content: center;
+  gap: var(--space-200);
+  min-width: 134px; min-height: 60px;
+  padding: var(--space-200) var(--space-600);
+  border: 0; border-radius: var(--radius-full);
+  background: var(--color-bg-item-subtle);
+  color: var(--color-text-primary);
+  --ds-button-meta: var(--color-text-secondary);
+  font: inherit; cursor: pointer; box-sizing: border-box;
+}
+.ds-button--small { min-width: 120px; min-height: 44px; padding-block: var(--space-150); }
+
+.ds-button[data-state="focused"]  { background: var(--color-bg-selected);   color: var(--color-text-on-selected); --ds-button-meta: var(--color-text-on-selected-secondary); }
+.ds-button[data-state="disabled"] { background: var(--color-bg-inset);      color: var(--color-text-disabled);    --ds-button-meta: var(--color-text-disabled); cursor: default; }
+.ds-button[data-state="inverse"]  { background: var(--color-bg-on-selected); }
+.ds-button[data-state="solid"]    { background: var(--color-bg-solid);      color: var(--color-text-secondary);   --ds-button-meta: var(--color-text-secondary); }
+
+.ds-button__text { display: flex; flex-direction: column; align-items: center; gap: var(--space-0); text-align: center; white-space: nowrap; overflow: hidden; }
+.ds-button__eyebrow, .ds-button__description { color: var(--ds-button-meta); }
+.ds-button .icon { color: inherit; }

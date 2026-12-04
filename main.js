@@ -1,5 +1,33 @@
 import * as THREE from 'three';
 import { VRButton } from 'three/addons/webxr/VRButton.js';
+import { createHud } from './hud/hud.js';
+import { createStory } from './hud/story.js';
+import { createVoice } from './hud/voice.js';
+import { createXrHud, bindXrInput } from './hud/xr-hud.js';
+
+// ---------- HUD (head-locked UI · scenario 1 Call from HQ → scenario 2 Find the spot) ----------
+const params = new URLSearchParams(location.search);
+const startStep = params.get('step'); // e.g. ?step=1-5 or ?step=2-3 shows that frame
+// ?autoplay — hands-free demo: picks up, rotates to "Skip" and back, "Add & Go", rides the route, broadcasts, then loops.
+let rotatedOnce = false;
+const after = (ms, expectStep, fn) => setTimeout(() => { if (scenario.step === expectStep) fn(); }, ms);
+const autoplay = params.has('autoplay') ? (s) => {
+  if (s === '1-1') { rotatedOnce = false; after(2500, '1-1', scenario.press); }
+  if (s === '1-6') { if (rotatedOnce) after(1200, '1-6', scenario.press); else { rotatedOnce = true; after(1500, '1-6', scenario.rotate); } }
+  if (s === '1-7') after(1200, '1-7', scenario.rotate);
+  if (s === '2-5') after(3800, '2-5', scenario.holdStart);
+  if (s === '2-6') after(2200, '2-6', scenario.holdEnd);
+  if (s === 'done') after(3000, 'done', () => { if (scenario.step === 'done') scenario.restart(); });
+} : undefined;
+const hud = createHud();
+const scenario = createStory(hud, { onStep: autoplay });
+let hudStarted = false;
+const startHud = () => {
+  if (hudStarted) return;
+  hudStarted = true;
+  if (startStep) scenario.show(startStep);
+  else setTimeout(scenario.start, 1200);
+};
 
 // ---------- Renderer / scene / camera ----------
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -14,6 +42,43 @@ document.body.appendChild(VRButton.createButton(renderer));
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+scene.add(camera); // the XR HUD plane is a child of the camera (head-locked)
+
+// ---------- HUD inside the headset ----------
+// DOM overlays are invisible in immersive VR, so the same HUD is rasterised onto a head-locked plane.
+// ?hud=xr shows that plane on desktop too (DOM HUD hidden) to check what the headset will display.
+const xrHud = createXrHud({ renderer, camera, hud });
+const pollXrInput = bindXrInput(renderer, {
+  press: () => scenario.press(), rotate: () => scenario.rotate(), restart: () => scenario.restart(),
+  holdStart: () => scenario.holdStart(), holdEnd: () => scenario.holdEnd(),
+});
+const previewXrHud = params.get('hud') === 'xr';
+if (previewXrHud) { hud.root.style.opacity = '0'; xrHud.setEnabled(true, 'screen'); }
+renderer.xr.addEventListener('sessionstart', () => xrHud.setEnabled(true, 'xr'));
+renderer.xr.addEventListener('sessionend', () => xrHud.setEnabled(previewXrHud, 'screen'));
+
+// ---------- Voice: saying "confirm" advances ----------
+// The mic opens on the first click / key press (browsers want a gesture; VR can't show the permission prompt).
+const voiceStatus = document.getElementById('voice-status');
+const VOICE_LABEL = {
+  unsupported: 'Voice: not supported in this browser — press C instead',
+  off: 'Voice off — V to turn on',
+  listening: 'Listening — say “confirm”',
+  denied: 'Microphone blocked — allow it in the address bar',
+  error: 'Voice error',
+};
+const voice = createVoice({
+  onCommand: () => scenario.confirm(),
+  onState: (state, detail) => {
+    voiceStatus.dataset.state = state;
+    voiceStatus.textContent = VOICE_LABEL[state] + (state === 'error' && detail ? ` (${detail})` : '');
+  },
+});
+if (voice.supported) voiceStatus.textContent = 'Click or press any key to turn on the mic (say “confirm”)';
+const armVoice = () => { if (voice.supported && !params.has('novoice')) voice.start(); };
+window.addEventListener('pointerdown', armVoice, { once: true });
+window.addEventListener('keydown', (e) => { if (e.key !== 'v' && e.key !== 'V') armVoice(); }, { once: true });
+window.addEventListener('keydown', (e) => { if ((e.key === 'v' || e.key === 'V') && !e.repeat) voice.toggle(); });
 
 // ---------- 360 environment sphere ----------
 const geometry = new THREE.SphereGeometry(500, 96, 48);
@@ -24,6 +89,7 @@ const hideLoading = () => {
   const loading = document.getElementById('loading');
   if (!loading) return;
   loading.style.opacity = '0';
+  startHud();
   setTimeout(() => loading.remove(), 400);
 };
 const useTexture = (texture) => {
@@ -105,6 +171,8 @@ renderer.setAnimationLoop(() => {
     // Keep the panorama centred on the head so walking around doesn't break the illusion.
     renderer.xr.getCamera().getWorldPosition(headPosition);
     environment.position.copy(headPosition);
+    pollXrInput();
   }
+  xrHud.update();
   renderer.render(scene, camera);
 });

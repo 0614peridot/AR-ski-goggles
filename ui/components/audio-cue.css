@@ -1,0 +1,11 @@
+/* Audio Cue — Figma 270:1990. 24px speaker icon + Body Strong description of the sound. */
+.ds-audio-cue {
+  display: inline-flex; align-items: center; gap: var(--space-200);
+  padding: var(--space-200) var(--space-400) var(--space-200) var(--space-300);
+  border-radius: var(--radius-full);
+  background: var(--color-bg-container);
+  color: var(--color-text-primary);
+  white-space: nowrap;
+}
+.ds-audio-cue .icon { color: inherit; }
+.ds-audio-cue__text { margin: 0; }

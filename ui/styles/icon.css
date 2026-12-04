@@ -1,0 +1,30 @@
+/* Icon — 32px Material Symbols glyphs exported from Figma (ui/icons/*.svg).
+ * Rendered as a mask so the color follows `currentColor`
+ * (text/primary by default; text/on-selected on a focused white surface). */
+.icon {
+  --icon-size: 32px;
+  display: inline-block; flex: none;
+  width: var(--icon-size); height: var(--icon-size);
+  color: var(--color-text-primary);
+  background-color: currentColor;
+  -webkit-mask: var(--icon-src) center / contain no-repeat;
+          mask: var(--icon-src) center / contain no-repeat;
+}
+.icon--large  { --icon-size: var(--icon-large); }
+.icon--medium { --icon-size: var(--icon-medium); }
+.icon--small  { --icon-size: var(--icon-small); }
+.icon--call        { --icon-src: url(../icons/call.svg); }
+.icon--map         { --icon-src: url(../icons/map.svg); }
+.icon--message     { --icon-src: url(../icons/message.svg); -webkit-mask-size: 83.33% 75%; mask-size: 83.33% 75%; -webkit-mask-position: 50% 33.33%; mask-position: 50% 33.33%; }
+.icon--photo       { --icon-src: url(../icons/photo.svg); }
+.icon--task        { --icon-src: url(../icons/task.svg); }
+.icon--chevron     { --icon-src: url(../icons/chevron.svg); }
+.icon--mic         { --icon-src: url(../icons/mic.svg); }
+.icon--call-end    { --icon-src: url(../icons/call-end.svg); }
+.icon--location    { --icon-src: url(../icons/location.svg); }
+.icon--check       { --icon-src: url(../icons/check.svg); }
+.icon--navigation  { --icon-src: url(../icons/navigation.svg); }
+.icon--arrow-right { --icon-src: url(../icons/arrow-right.svg); }
+.icon--warning     { --icon-src: url(../icons/warning.svg); }
+.icon--broadcast   { --icon-src: url(../icons/broadcast.svg); }
+.icon--speaker     { --icon-src: url(../icons/speaker.svg); }

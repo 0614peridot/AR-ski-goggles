@@ -1,0 +1,11 @@
+/* AR Ski Goggles design system — single entry point. */
+/* Inter 3.19 (static) — the version Figma renders. Google Fonts now serves Inter 4 (opsz axis), which sets ~2% narrower. */
+@import url('https://cdn.jsdelivr.net/npm/@fontsource/inter@4.5.15/400.css');
+@import url('https://cdn.jsdelivr.net/npm/@fontsource/inter@4.5.15/600.css');
+@import url('https://cdn.jsdelivr.net/npm/@fontsource/inter@4.5.15/700.css');
+@import url('./tokens/tokens.css');
+@import url('./styles/base.css');
+@import url('./styles/effects.css');
+@import url('./styles/text.css');
+@import url('./styles/icon.css');
+@import url('./components/components.css');

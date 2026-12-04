@@ -1,0 +1,21 @@
+/* Status Bar — Figma 231:1622 ("consition")
+ * Two equal halves around an optional centre island (compact Nav Panel), 24px gaps.
+ * Values use .text-heading-3 (Figma main/Heading 3 — the style every status bar in the storyboard uses). */
+.ds-status-bar { display: flex; align-items: center; gap: var(--space-600); width: 720px; color: var(--color-text-primary); }
+.ds-status-bar__side { display: flex; flex: 1 0 0; min-width: 1px; align-items: center; gap: var(--space-600); overflow: hidden; }
+.ds-status-bar__side--left { justify-content: flex-end; }
+.ds-status-bar > .ds-nav-panel { flex: none; }
+.ds-status-bar__value {
+  margin: 0; flex: none; white-space: nowrap; color: inherit;
+}
+.ds-status-bar__battery { display: flex; align-items: flex-start; gap: var(--space-150); flex: none; }
+/* 28px box; the Figma glyph is a vertical battery rotated -90° (inset 29.17% / 8.33%). */
+.ds-status-bar__battery-icon { --battery-src: url(../assets/status-bar/battery.svg); position: relative; width: 28px; height: 28px; flex: none; }
+.ds-status-bar__battery-icon::before {
+  content: ''; position: absolute; left: 50%; top: 50%;
+  width: 11.6667px; height: 23.3333px;
+  transform: translate(-50%, -50%) rotate(-90deg);
+  background-color: currentColor;
+  -webkit-mask: var(--battery-src) center / 100% 100% no-repeat;
+          mask: var(--battery-src) center / 100% 100% no-repeat;
+}

@@ -1,0 +1,12 @@
+/* Text styles — mirror Figma local text styles (group "main/").
+ * Every property is bound to a Typography variable, exactly as in Figma. */
+.text-heading-1 { font-family: var(--font-family-base); font-weight: var(--font-weight-regular);  font-size: var(--font-size-heading-1); line-height: var(--line-height-heading-1); letter-spacing: 0; }
+.text-heading-2 { font-family: var(--font-family-base); font-weight: var(--font-weight-semibold); font-size: var(--font-size-heading-2); line-height: var(--line-height-heading-2); letter-spacing: 0; }
+.text-heading-3 { font-family: var(--font-family-base); font-weight: var(--font-weight-bold);     font-size: var(--font-size-heading-3); line-height: var(--line-height-heading-3); letter-spacing: 0; }
+.text-body      { font-family: var(--font-family-base); font-weight: var(--font-weight-regular);  font-size: var(--font-size-body);      line-height: var(--line-height-body);      letter-spacing: 0; }
+.text-body-strong { font-family: var(--font-family-base); font-weight: var(--font-weight-semibold); font-size: var(--font-size-body); line-height: var(--line-height-body); letter-spacing: 0; }
+.text-link, .text-visited-link { font-family: var(--font-family-base); font-weight: var(--font-weight-regular); font-size: var(--font-size-body); line-height: var(--line-height-body); letter-spacing: 0; text-decoration: underline; }
+.text-help-text { font-family: var(--font-family-base); font-weight: var(--font-weight-bold);     font-size: var(--font-size-help-text); line-height: var(--line-height-help-text); letter-spacing: 0; }
+.text-caption   { font-family: var(--font-family-base); font-weight: var(--font-weight-regular);  font-size: var(--font-size-caption);   line-height: var(--line-height-caption);   letter-spacing: 0; }
+.text-caption-strong { font-family: var(--font-family-base); font-weight: var(--font-weight-semibold); font-size: var(--font-size-caption); line-height: var(--line-height-caption); letter-spacing: 0; }
+

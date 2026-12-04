@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AR Ski Goggles — Design System</title>
+  <link rel="stylesheet" href="./ds.css" />
+  <link rel="stylesheet" href="./gallery/gallery.css" />
+</head>
+<body>
+  <main class="gallery" id="gallery"></main>
+  <script type="module">
+    import { SECTIONS } from './gallery/registry.js';
+    const root = document.getElementById('gallery');
+    const only = new URLSearchParams(location.search).get('only'); // ?only=button for single-section screenshots
+    for (const slug of SECTIONS.filter((s) => !only || s === only)) {
+      const sec = document.createElement('section');
+      sec.className = 'gallery-section'; sec.id = slug;
+      root.append(sec);
+      try {
+        const { default: s } = await import(`./gallery/sections/${slug}.js`);
+        const h = document.createElement('h2');
+        h.innerHTML = `${s.title}<small>${s.nodeId}</small>`;
+        sec.append(h, s.render());
+      } catch (e) {
+        sec.innerHTML = `<h2>${slug}</h2><div class="gallery-missing">${e.message}</div>`;
+      }
+    }
+    document.body.dataset.ready = 'true';
+  </script>
+</body>
+</html>

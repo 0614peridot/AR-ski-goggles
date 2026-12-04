@@ -1,0 +1,17 @@
+/* Voice Feedback — Figma 218:803
+ * State: listening (mic + "Listening…", Body, secondary) | recognized (mic + command in quotes, Body Strong, primary).
+ * Mic is status/available green in both states. Listening adds a subtle mic pulse (motion only; rests at full opacity). */
+.ds-voice-feedback {
+  display: inline-flex; align-items: center; gap: var(--space-200);
+  padding: var(--space-200) var(--space-400) var(--space-200) var(--space-300);
+  border-radius: var(--radius-full);
+  background: var(--color-bg-container);
+  white-space: nowrap;
+}
+.ds-voice-feedback__mic { color: var(--color-status-available); }
+.ds-voice-feedback__text { margin: 0; color: var(--color-text-secondary); }
+.ds-voice-feedback[data-state="recognized"] .ds-voice-feedback__text { color: var(--color-text-primary); }
+
+.ds-voice-feedback[data-state="listening"] .ds-voice-feedback__mic { animation: ds-voice-feedback-pulse 1.4s ease-in-out infinite; }
+@keyframes ds-voice-feedback-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) { .ds-voice-feedback__mic { animation: none !important; } }

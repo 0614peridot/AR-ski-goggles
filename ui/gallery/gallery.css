@@ -1,0 +1,12 @@
+/* Gallery chrome only — not part of the design system. */
+body { margin: 0; background: #3a3a3a; color: var(--color-text-primary); font-family: var(--font-family-base); }
+.gallery { display: flex; flex-direction: column; gap: 48px; padding: 48px; }
+.gallery-section { display: flex; flex-direction: column; gap: 12px; }
+.gallery-section > h2 { margin: 0; font: 600 13px/1 var(--font-family-base); color: #bbb; }
+.gallery-section > h2 small { color: #888; font-weight: 400; margin-left: 8px; }
+/* Mimics a Figma variant frame */
+.gallery-frame { display: flex; flex-wrap: wrap; align-items: center; gap: 24px; padding: 24px; width: max-content; max-width: 100%;
+  background: #24262b; border-radius: 8px; }
+.gallery-frame--column { flex-direction: column; align-items: flex-start; flex-wrap: nowrap; }
+.gallery-frame--light  { background: #8fa3bd; }
+.gallery-missing { color: #ff8c87; font: 12px/1.4 monospace; }

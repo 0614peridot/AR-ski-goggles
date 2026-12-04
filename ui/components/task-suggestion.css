@@ -1,0 +1,13 @@
+/* Task Suggestion — Figma 218:1021. Focus: primary (accept "Add & Go" focused) | secondary (dismiss "Skip" focused). */
+.ds-task-suggestion {
+  display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-300);
+  width: 520px; box-sizing: border-box;
+  padding: var(--space-300);
+  border-radius: var(--radius-1000);
+  background: var(--color-bg-container);
+}
+.ds-task-suggestion__content { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-200); padding: var(--space-0) var(--space-300); }
+.ds-task-suggestion__content .ds-text-stack { padding-block: var(--space-200); }
+.ds-task-suggestion__content .ds-text-stack p { margin: 0; white-space: nowrap; }
+.ds-task-suggestion__actions { display: flex; align-items: center; gap: var(--space-200); align-self: stretch; }
+.ds-task-suggestion__actions .ds-button { flex: 1 0 0; }

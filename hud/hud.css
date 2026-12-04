@@ -1,0 +1,25 @@
+/* HUD layer — head-locked overlay on top of the 360 slope.
+ * The stage uses the storyboard's 1920×1080 frame coordinates and is scaled to the viewport in hud.js. */
+#hud { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 10; }
+.hud-stage {
+  position: absolute; left: 50%; top: 0; width: 1920px; height: 1080px;
+  transform-origin: 50% 0; transform: translateX(-50%) scale(var(--hud-scale, 1));
+}
+/* Status bar: y=58, rendered at 5/6 scale in every storyboard frame. */
+.hud-slot--status { position: absolute; top: 58px; left: 0; right: 0; display: flex; justify-content: center; }
+.hud-slot--status > * { transform: scale(0.8333); transform-origin: 50% 0; }
+/* Primary panel at y=110, secondary panel stacked 16px below it — all centred on x=960. */
+.hud-slot--stack { position: absolute; top: 110px; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: var(--space-400); }
+.hud-slot--stack > * { pointer-events: auto; }
+/* Island=Navigation is taller (compact Nav Panel), so the bar sits at y=52 instead of 58. */
+.hud-slot--status:has(.ds-status-bar[data-island="navigation"]) { top: 52px; }
+
+/* World layer — AR elements drawn over the slope at their storyboard frame coordinates. */
+.hud-slot--world { position: absolute; inset: 0; }
+.hud-ar-path { position: absolute; left: 0; top: 0; }
+.hud-ar-path path { fill: var(--hud-blue); }
+/* Markers: Figma x/y is the instance's top-left; the storyboard grows them (scale 1 → 1.4) as you get closer. */
+.hud-world-marker {
+  position: absolute; transform-origin: 0 0;
+  transition: left 700ms ease, top 700ms ease, scale 700ms ease;
+}

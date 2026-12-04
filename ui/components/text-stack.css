@@ -1,0 +1,14 @@
+/* Text Stack — Figma 219:1239. Predefined text pairing for HUD panels:
+ *   Eyebrow (Caption Strong, secondary) · Title (Heading 3 / Large: Heading 2) · Body (Body) · Caption (caption, secondary)
+ * on: dark | selected (white surface → ink text). density: compact (4px) | relaxed (12px between head and caption). */
+.ds-text-stack { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-100);
+  --ts-primary: var(--color-text-primary); --ts-secondary: var(--color-text-secondary); }
+.ds-text-stack[data-on="selected"] { --ts-primary: var(--color-text-on-selected); --ts-secondary: var(--color-text-on-selected-secondary); }
+.ds-text-stack[data-density="relaxed"] { gap: var(--space-300); }
+.ds-text-stack__head { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-100); }
+.ds-text-stack__row  { display: flex; align-items: center; gap: var(--space-150); }
+.ds-text-stack__eyebrow, .ds-text-stack__caption { color: var(--ts-secondary); }
+.ds-text-stack__row .icon { color: var(--ts-secondary); }
+.ds-text-stack__title, .ds-text-stack__body { color: var(--ts-primary); }
+.ds-text-stack__body[data-tone="secondary"] { color: var(--ts-secondary); }
+.ds-text-stack__body[data-tone="disabled"]  { color: var(--color-text-disabled); }

@@ -1,0 +1,17 @@
+/* Camera Viewfinder — Figma 270:1576
+ * Corner arms run 48px along each edge; the 4px stroke is centred on the frame edge (hence the -2px offsets).
+ * Reticle: r=23 circle with a 2px centred stroke → 48px outer diameter. Stroke colour is unbound white in Figma. */
+.ds-camera-viewfinder { position: relative; width: 960px; height: 540px; color: var(--hud-white); pointer-events: none; }
+.ds-camera-viewfinder__corner {
+  position: absolute; width: 52px; height: 52px; box-sizing: border-box;
+  border: 0 solid currentColor; border-radius: var(--space-050);
+}
+.ds-camera-viewfinder__corner--tl { top: -2px;    left: -2px;  border-top-width: 4px;    border-left-width: 4px; }
+.ds-camera-viewfinder__corner--tr { top: -2px;    right: -2px; border-top-width: 4px;    border-right-width: 4px; }
+.ds-camera-viewfinder__corner--bl { bottom: -2px; left: -2px;  border-bottom-width: 4px; border-left-width: 4px; }
+.ds-camera-viewfinder__corner--br { bottom: -2px; right: -2px; border-bottom-width: 4px; border-right-width: 4px; }
+.ds-camera-viewfinder__reticle {
+  position: absolute; left: 50%; top: 50%; width: 48px; height: 48px;
+  box-sizing: border-box; transform: translate(-50%, -50%);
+  border: var(--stroke-focus-ring) solid currentColor; border-radius: var(--radius-full);
+}

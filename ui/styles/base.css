@@ -1,0 +1,5 @@
+/* Base reset for design-system components. */
+[class^="ds-"], [class*=" ds-"] { box-sizing: border-box; }
+[class^="ds-"] p, [class*=" ds-"] p { margin: 0; }
+/* Figma renders text with grayscale anti-aliasing; subpixel AA makes light-on-dark HUD text look heavier. */
+[class^="ds-"], [class*=" ds-"] { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }

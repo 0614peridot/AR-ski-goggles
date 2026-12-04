@@ -1,0 +1,201 @@
+/**
+ * XR HUD — shows the DOM HUD inside an immersive WebXR session, where DOM overlays are not visible.
+ *
+ * The HUD stage (1920×1080 design space, built from the design-system components) is cloned into a
+ * self-contained SVG <foreignObject> — every same-origin stylesheet rule, the icon SVGs and the Inter
+ * font files are inlined — rasterised to a canvas and uploaded as a texture on a head-locked plane.
+ * It re-renders only when the HUD DOM changes (or while an enter/leave animation is running).
+ */
+import * as THREE from 'three';
+
+const FONT_BASE = 'https://cdn.jsdelivr.net/npm/@fontsource/inter@4.5.15/files/inter-latin-';
+const FONT_WEIGHTS = [400, 600, 700];
+
+/** Placement of the 1920×1080 frame in front of the eyes while in VR. */
+const XR_DISTANCE = 1.5; // metres
+const XR_HFOV = 70; // degrees the full frame spans horizontally
+
+export function createXrHud({ renderer, camera, hud }) {
+  const { width: W, height: H } = hud.size;
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d');
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+
+  const mesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(1, 1),
+    new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }),
+  );
+  mesh.renderOrder = 1000;
+  mesh.frustumCulled = false;
+  mesh.visible = false;
+  camera.add(mesh);
+
+  let styleText = null; // self-contained CSS, built once
+  let dirty = true;
+  let busy = false;
+  let enabled = false;
+  let placement = 'xr';
+
+  new MutationObserver(() => { dirty = true; }).observe(hud.stage, { subtree: true, childList: true, characterData: true, attributes: true });
+
+  const ready = buildStyles().then((css) => { styleText = css; dirty = true; }).catch((e) => console.warn('[xr-hud] styles', e));
+
+  /** 'xr' = fixed angular size in the headset; 'screen' = fills the desktop view exactly (for checking). */
+  function place(mode) {
+    placement = mode;
+    let w, h, d;
+    if (mode === 'screen') {
+      d = 1;
+      h = 2 * d * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+      w = h * camera.aspect;
+      const frameAspect = W / H;
+      // Same fit as the DOM stage: scale = min(vw/W, vh/H), anchored to the top centre.
+      if (w / h > frameAspect) { const fw = h * frameAspect; mesh.scale.set(fw, h, 1); mesh.position.set(0, 0, -d); }
+      else { const fh = w / frameAspect; mesh.scale.set(w, fh, 1); mesh.position.set(0, h / 2 - fh / 2, -d); }
+      return;
+    }
+    d = XR_DISTANCE;
+    w = 2 * d * Math.tan(THREE.MathUtils.degToRad(XR_HFOV / 2));
+    h = w * (H / W);
+    mesh.scale.set(w, h, 1);
+    mesh.position.set(0, 0, -d);
+  }
+
+  function setEnabled(on, mode = 'xr') {
+    enabled = on;
+    mesh.visible = on;
+    if (on) { place(mode); dirty = true; }
+  }
+
+  /** Call once per frame. */
+  function update() {
+    if (!enabled || !styleText) return;
+    if (placement === 'screen') place('screen');
+    const animating = hud.stage.getAnimations({ subtree: true }).length > 0;
+    if ((dirty || animating) && !busy) {
+      dirty = false;
+      busy = true;
+      rasterise().catch((e) => console.warn('[xr-hud]', e)).finally(() => { busy = false; });
+    }
+  }
+
+  async function rasterise() {
+    const clone = cloneWithLiveStyles(hud.stage);
+    clone.style.transform = 'none';
+    clone.style.left = '0';
+    const svg =
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}">` +
+      `<foreignObject x="0" y="0" width="${W}" height="${H}">` +
+      `<div xmlns="http://www.w3.org/1999/xhtml" style="position:relative;width:${W}px;height:${H}px;">` +
+      `<style>${styleText}</style>${new XMLSerializer().serializeToString(clone)}</div></foreignObject></svg>`;
+    // A data: URL (not a blob: URL) keeps the canvas origin-clean in Chromium, so it can be uploaded to WebGL.
+    const img = new Image();
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    await img.decode();
+    ctx.clearRect(0, 0, W, H);
+    ctx.drawImage(img, 0, 0, W, H);
+    texture.needsUpdate = true;
+  }
+
+  return { mesh, ready, setEnabled, update, get enabled() { return enabled; } };
+}
+
+/** Clone a subtree, freezing the current value of running animations (opacity/translate) as inline style. */
+function cloneWithLiveStyles(src) {
+  const dst = src.cloneNode(true);
+  const a = [src, ...src.querySelectorAll('*')];
+  const b = [dst, ...dst.querySelectorAll('*')];
+  a.forEach((el, i) => {
+    if (!el.getAnimations().length) return;
+    const cs = getComputedStyle(el);
+    b[i].style.opacity = cs.opacity;
+    b[i].style.translate = cs.translate;
+    b[i].style.scale = cs.scale;
+    b[i].style.left = cs.left;
+    b[i].style.top = cs.top;
+    b[i].style.transition = 'none';
+  });
+  // <img> sources must be inlined too (photos in later scenarios).
+  b.forEach((el) => { if (el.tagName === 'IMG' && el.src && !el.src.startsWith('data:')) el.setAttribute('src', inlineCache.get(el.src) || el.src); });
+  return dst;
+}
+
+const inlineCache = new Map(); // absolute URL → data: URL
+
+async function toDataUrl(url) {
+  if (inlineCache.has(url)) return inlineCache.get(url);
+  const blob = await (await fetch(url)).blob();
+  const data = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(blob); });
+  inlineCache.set(url, data);
+  return data;
+}
+
+/** Collect every readable stylesheet rule, inline url(...) references, and embed the Inter fonts. */
+async function buildStyles() {
+  const chunks = [];
+  const visit = (sheet) => {
+    let rules;
+    try { rules = sheet.cssRules; } catch { return; } // cross-origin (font CDN) — fonts are embedded below
+    for (const rule of rules) {
+      if (rule instanceof CSSImportRule) { if (rule.styleSheet) visit(rule.styleSheet); continue; }
+      if (rule instanceof CSSFontFaceRule) continue;
+      chunks.push({ text: rule.cssText, base: sheet.href || location.href });
+    }
+  };
+  for (const sheet of document.styleSheets) visit(sheet);
+
+  // Inline url(...) references (icon masks) as data URLs.
+  const urlRe = /url\((['"]?)([^'")]+)\1\)/g;
+  const urls = new Set();
+  for (const c of chunks) for (const m of c.text.matchAll(urlRe)) if (!m[2].startsWith('data:')) urls.add(new URL(m[2], c.base).href);
+  await Promise.all([...urls].map((u) => toDataUrl(u).catch(() => null)));
+  const css = chunks.map((c) => c.text.replace(urlRe, (all, q, u) => {
+    if (u.startsWith('data:')) return all;
+    const data = inlineCache.get(new URL(u, c.base).href);
+    return data ? `url("${data}")` : all;
+  }));
+
+  // Pre-inline any <img> currently in the HUD document (later scenarios add photos).
+  await Promise.all([...document.querySelectorAll('#hud img')].map((img) => toDataUrl(img.src).catch(() => null)));
+
+  const fonts = await Promise.all(FONT_WEIGHTS.map(async (w) => {
+    const data = await toDataUrl(`${FONT_BASE}${w}-normal.woff2`);
+    return `@font-face{font-family:'Inter';font-style:normal;font-weight:${w};src:url("${data}") format("woff2");}`;
+  }));
+  return fonts.join('') + css.join('\n');
+}
+
+/**
+ * Quest controllers / hand tracking → goggle inputs.
+ * press: trigger, A/X or pinch · rotate: thumbstick ← → · restart: B/Y · hold L (walkie): left grip
+ */
+export function bindXrInput(renderer, { press, rotate, restart, holdStart = () => {}, holdEnd = () => {} }) {
+  const prev = new Map();
+  renderer.xr.addEventListener('sessionstart', () => {
+    renderer.xr.getSession().addEventListener('select', () => press());
+  });
+  return function poll() {
+    const session = renderer.xr.getSession();
+    if (!session) return;
+    for (const src of session.inputSources) {
+      const gp = src.gamepad;
+      if (!gp) continue;
+      const p = prev.get(src) || { x: 0, a: false, b: false, g: false };
+      const x = gp.axes[2] ?? 0;
+      if (Math.abs(x) > 0.6 && Math.abs(p.x) <= 0.6) rotate(Math.sign(x));
+      const b = !!gp.buttons[5]?.pressed;
+      if (b && !p.b) restart();
+      const a = !!gp.buttons[4]?.pressed;
+      if (a && !p.a) press();
+      const g = src.handedness === 'left' && !!gp.buttons[1]?.pressed;
+      if (g && !p.g) holdStart();
+      if (!g && p.g) holdEnd();
+      prev.set(src, { x, a, b, g });
+    }
+  };
+}

@@ -2,7 +2,8 @@
  * World-locked AR on the 3D slope — the parts of the HUD that belong to places, not to the head.
  *
  *  - Accident pin: the design-system AR Marker (incident type, Figma 226:1309), rasterised to a texture and
- *    pinned above the fallen tree. Its beam foot is the anchor; it turns to face the viewer, keeps a constant
+ *    pinned on the fallen tree. Its beam foot is the anchor; the badge + label always stay in the upper half of
+ *    the view — when the spot is lower, the beam stretches down to it. It faces the viewer, keeps a constant
  *    apparent size (readable from far up the run), shows through trees, and its caption is the live distance.
  *  - Wayfinding: real 3D chevrons (hud/blue) lying on the snow along the route ahead, flowing downhill.
  *    They replace the flat AR Path image of scenario 2 and are shown while navigating (2-1 … 2-5).
@@ -12,6 +13,8 @@ import { ArMarker } from '../ui/components/ar-marker.js';
 import { rasteriseElement } from '../hud/xr-hud.js';
 
 const HUD_BLUE = 0x006bef;           // --hud-blue (blue-600)
+const BEAM_PX = 96;                 // design beam length (Figma 226:1309)
+const MID = Math.tan(2 * Math.PI / 180); // badge bottom at least 2° above the view's midline
 const XR_PX_ANGLE = 70 * Math.PI / 180 / 1920; // rad per HUD px in the headset (xr-hud spans 70° over 1920 px)
 const ARROWS = 12, SPACING = 6, AHEAD = 7, FLOW = 3.5; // chevrons, m apart, first one m ahead, m/s drift
 const NAV_STEPS = ['2-1', '2-2', '2-3', '2-4', '2-5'];
@@ -21,7 +24,7 @@ export function createWorldAr({ scene, slope }) {
   scene.add(group);
 
   // ── Accident pin ─────────────────────────────────────────────────────────
-  const anchor = slope.incident.clone().add(new THREE.Vector3(0, 1.2, 0)); // on top of the trunk
+  const anchor = slope.incident.clone().add(new THREE.Vector3(0, 0.9, 0)); // on the trunk
   const pinCanvas = document.createElement('canvas');
   const pinTex = new THREE.CanvasTexture(pinCanvas);
   pinTex.colorSpace = THREE.SRGBColorSpace;
@@ -30,7 +33,12 @@ export function createWorldAr({ scene, slope }) {
   pin.renderOrder = 900; // above the world, below the head-locked HUD (1000)
   pin.visible = false;
   group.add(pin);
-  let pinPx = { w: 1, h: 1 }; // marker size in CSS px
+  // The beam is drawn separately so it can stretch: from the anchor on the snow up to the badge.
+  const beamGeo = new THREE.PlaneGeometry(1, 1); beamGeo.translate(0, 0.5, 0); // origin at the foot
+  const beam = new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, depthTest: false, depthWrite: false, toneMapped: false, fog: false, side: THREE.DoubleSide }));
+  beam.renderOrder = 899;
+  beam.visible = false;
+  group.add(beam);
   let caption = '';
   let drawing = false;
   let drawnAt = -1e9;
@@ -39,11 +47,11 @@ export function createWorldAr({ scene, slope }) {
     drawing = true;
     try {
       const el = ArMarker({ type: 'incident', eyebrow: 'Accident · Fallen tree', title: 'Eagle Run · Tower 7', caption: text });
+      el.querySelector('.ds-ar-marker__beam')?.remove(); // drawn as its own stretchable mesh
       const { width, height } = await rasteriseElement(el, { canvas: pinCanvas });
-      pinPx = { w: width, h: height };
-      // Plane anchored at the beam foot: badge centre x = 24px, beam foot y = 48 + 96 = 144px (Figma 226:1309).
+      // Plane origin = the badge's bottom centre (24px, 48px in the marker), where the beam starts.
       const g = new THREE.PlaneGeometry(width, height);
-      g.translate(width / 2 - 24, height / 2 - 144, 0);
+      g.translate(width / 2 - 24, 48 - height / 2, 0);
       pin.geometry.dispose();
       pin.geometry = g;
       pinTex.needsUpdate = true;
@@ -72,6 +80,8 @@ export function createWorldAr({ scene, slope }) {
   let flow = 0;
 
   const head = new THREE.Vector3();
+  const viewQ = new THREE.Quaternion(), invQ = new THREE.Quaternion();
+  const a = new THREE.Vector3(), u = new THREE.Vector3();
   const tmp = new THREE.Vector3();
 
   return {
@@ -91,9 +101,27 @@ export function createWorldAr({ scene, slope }) {
       const pxAngle = viewer.isArrayCamera ? XR_PX_ANGLE
         : (viewer.fov * Math.PI / 180 / window.innerHeight) * Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
       const k = Math.max(dist, 6) * pxAngle;
-      pin.position.copy(anchor);
+
+      // Badge + label always sit in the upper half of the view. The design beam is 96px; when the real
+      // spot is lower in the view, the head rises straight up above it until its bottom reaches the
+      // midline, and the beam stretches down to point at the spot.
+      viewer.getWorldQuaternion(viewQ);
+      invQ.copy(viewQ).invert();
+      a.copy(anchor).sub(head).applyQuaternion(invQ);     // anchor in view space (−z = forward)
+      u.set(0, 1, 0).applyQuaternion(invQ);               // world up in view space
+      let lift = BEAM_PX * k;
+      if (a.z < 0) {
+        // Solve (a + t·u).y = MID · −(a + t·u).z for t: the point above the anchor that sits on the midline.
+        const den = u.y + MID * u.z;
+        if (den > 1e-3) lift = Math.max(lift, (-MID * a.z - a.y) / den);
+      }
+      pin.position.copy(anchor).y += lift;
       pin.scale.set(k, k, k);
-      viewer.getWorldQuaternion(pin.quaternion); // faces the eye squarely, like the glass
+      pin.quaternion.copy(viewQ); // faces the eye squarely, like the glass
+      beam.visible = pin.visible;
+      beam.position.copy(anchor);
+      beam.scale.set(2 * k, lift, 1);
+      beam.rotation.set(0, Math.atan2(head.x - anchor.x, head.z - anchor.z), 0);
 
       // Chevrons along the route ahead of the skier, drifting downhill and fading out with distance.
       const show = navigating && slope.s < slope.length - 20;

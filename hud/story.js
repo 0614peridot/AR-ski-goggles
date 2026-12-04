@@ -9,7 +9,7 @@
  * Inputs (all routed to the open menu, otherwise to whichever scenario is active):
  *   press   — controller A / trigger, Enter / Space, click, voice "confirm" / "next"
  *   rotate  — controller thumbstick ← →, arrow keys (menu carousel, Add & Go ↔ Skip, severity, contacts)
- *   menu    — controller X, M (open / close the global menu), Esc closes · voice "menu" / "close menu"
+ *   menu    — controller X, W or M (open / close the global menu), Esc closes · voice "menu" / "close menu"
  *   voice   — any button label on screen ("pick up", "dismiss", "add and go", "send report"…) presses it
  *   hold L  — key L, controller left grip (push-to-talk walkie, scenario 2)
  *   restart — R, controller B / Y      jump — 1…8 → 1-x · Shift+1…7 → 2-x · Alt+1…9,0,- → 3-1…3-11
@@ -156,7 +156,7 @@ export function createStory(hud, { onStep, auto = false } = {}) {
     const digit = /^Digit([1-9])$/.exec(e.code)?.[1];
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); press(); }
     else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') rotate(e.key === 'ArrowLeft' ? -1 : 1);
-    else if (e.key === 'm' || e.key === 'M') toggleMenu();
+    else if (e.key === 'w' || e.key === 'W' || e.key === 'm' || e.key === 'M') toggleMenu();
     else if (e.key === 'Escape' && menu.isOpen) toggleMenu();
     else if (e.key === 'r' || e.key === 'R') restart();
     else if (e.key === 'l' || e.key === 'L') holdStart();

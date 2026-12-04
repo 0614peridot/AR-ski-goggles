@@ -81,8 +81,20 @@ const pollXrInput = bindXrInput(renderer, {
 });
 const previewXrHud = params.get('hud') === 'xr';
 if (previewXrHud) { hud.root.style.opacity = '0'; xrHud.setEnabled(true, 'screen'); }
-renderer.xr.addEventListener('sessionstart', () => xrHud.setEnabled(true, 'xr'));
-renderer.xr.addEventListener('sessionend', () => xrHud.setEnabled(previewXrHud, 'screen'));
+renderer.xr.addEventListener('sessionstart', () => {
+  xrHud.setEnabled(true, 'xr');
+  // Returning from the Meta menu / taking the headset off and on: redraw the HUD.
+  renderer.xr.getSession()?.addEventListener('visibilitychange', () => xrHud.setEnabled(true, 'xr'));
+});
+renderer.xr.addEventListener('sessionend', () => {
+  // Leaving VR (or a session that failed to start): give the desktop camera and the DOM HUD back.
+  camera.position.set(0, 0, 0);
+  camera.fov = 75;
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  hud.root.style.opacity = previewXrHud ? '0' : '';
+  xrHud.setEnabled(previewXrHud, 'screen');
+});
 
 // ---------- Voice: saying a button label presses it ----------
 // The mic opens on the first click / key press (browsers want a gesture). The permission prompt can't be

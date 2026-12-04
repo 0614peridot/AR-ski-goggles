@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 
 const EYE = 1.75;          // metres above the snow
-const TOP_SPEED = 10.5;    // m/s
+const TOP_SPEED = 18;      // m/s (~65 km/h)
 const PAUSE_AT_END = 6;    // s at the fallen tree before the run starts again
 
 // Deterministic randomness so the slope looks the same on every load.
@@ -133,8 +133,8 @@ export function createSlopeEnvironment({ scene, rig }) {
     const end = L - 14;
     if (S.s < end) {
       let vt = TOP_SPEED; const rem = end - S.s;
-      if (rem < 90) vt = Math.min(vt, 2.5 + rem * 0.08);
-      S.v += (vt - S.v) * Math.min(1, dt * 0.7);
+      if (rem < 120) vt = Math.min(vt, 2.5 + rem * 0.13);
+      S.v += (vt - S.v) * Math.min(1, dt * 1.1);
       S.s = Math.min(end, S.s + S.v * dt);
     } else {
       S.v = 0; S.wait += dt;

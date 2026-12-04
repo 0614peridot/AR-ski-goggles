@@ -25,7 +25,11 @@ export function createHud(root = document.body) {
     async set(target, nodes, { animate = true } = {}) {
       const next = [].concat(nodes || []).filter(Boolean);
       const prev = [...target.children];
+      // Only the latest set() on a slot may write it: an older call still fading out must not land last
+      // and wipe newer content (that left the HUD empty after quick inputs).
+      const seq = (target._seq = (target._seq || 0) + 1);
       if (animate && prev.length) await Promise.all(prev.map(leave));
+      if (target._seq !== seq) return;
       target.replaceChildren(...next);
       if (animate) next.forEach(enter);
     },

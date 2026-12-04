@@ -38,6 +38,7 @@ export function createXrHud({ renderer, camera, hud }) {
   let styleText = null; // self-contained CSS, built once
   let dirty = true;
   let busy = false;
+  let busySince = 0, lastDraw = 0;
   let enabled = false;
   let placement = 'xr';
 
@@ -77,9 +78,12 @@ export function createXrHud({ renderer, camera, hud }) {
     if (!enabled || !styleText) return;
     if (placement === 'screen') place('screen');
     const animating = hud.stage.getAnimations({ subtree: true }).length > 0;
+    const now = performance.now();
+    if (busy && now - busySince > 2000) busy = false; // a render that never finished must not freeze the HUD
+    if (now - lastDraw > 1000) dirty = true;          // and redraw at least once a second, whatever happened
     if ((dirty || animating) && !busy) {
       dirty = false;
-      busy = true;
+      busy = true; busySince = now; lastDraw = now;
       rasterise().catch((e) => console.warn('[xr-hud]', e)).finally(() => { busy = false; });
     }
   }

@@ -160,10 +160,10 @@ let environment = null; // 360 sphere (use360)
 let slope = null;       // 3D slope (default)
 if (use360) setup360();
 else {
-  slope = createSlopeEnvironment({ scene, rig });
+  slope = createSlopeEnvironment({ renderer, scene, rig });
   worldAr = createWorldAr({ scene, slope });
   hud.stage.dataset.env = '3d'; // the flat AR path / route markers give way to the 3D ones
-  hideLoading();
+  slope.ready.then(hideLoading);
 }
 
 function setup360() {

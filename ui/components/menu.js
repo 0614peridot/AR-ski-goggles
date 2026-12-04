@@ -26,7 +26,9 @@ export function Menu({ focus = 'message', description = 'Press dial to select', 
   const f = Math.max(0, MENU_ITEMS.findIndex((i) => i.id === focus));
   POSITIONS.forEach((position, k) => {
     const item = MENU_ITEMS[(f + k - 2 + n) % n];
-    el.append(MenuItem({ icon: item.icon, title: item.title, description, position, onClick: onSelect && (() => onSelect(item.id)) }));
+    const slot = MenuItem({ icon: item.icon, title: item.title, description, position, onClick: onSelect && (() => onSelect(item.id)) });
+    slot.dataset.item = item.id; // identity across focus changes (slide animation)
+    el.append(slot);
   });
   return el;
 }

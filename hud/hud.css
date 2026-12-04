@@ -8,7 +8,7 @@
 /* Head-locked UI sits a little below the storyboard position so it stays inside the comfortable field of view
  * in the headset (≈ 17° → 13° above eye level). The world layer (AR path, markers) is not shifted. */
 .hud-stage { --hud-drop: 100px; }
-.hud-slot--status, .hud-slot--stack { translate: 0 var(--hud-drop); }
+.hud-slot--status, .hud-slot--stack, .hud-slot--menu { translate: 0 var(--hud-drop); }
 /* Status bar: y=58, rendered at 5/6 scale in every storyboard frame. */
 .hud-slot--status { position: absolute; top: 58px; left: 0; right: 0; display: flex; justify-content: center; }
 .hud-slot--status > * { transform: scale(0.8333); transform-origin: 50% 0; }
@@ -27,3 +27,8 @@
   position: absolute; transform-origin: 0 0;
   transition: left 700ms ease, top 700ms ease, scale 700ms ease;
 }
+
+/* Global menu (Figma 195:330) — same anchor as the stack; the stack hides while the menu is open. */
+.hud-slot--menu { position: absolute; top: 110px; left: 0; right: 0; display: flex; justify-content: center; }
+.hud-slot--menu > * { pointer-events: auto; }
+.hud-stage[data-menu-open] .hud-slot--stack { visibility: hidden; }

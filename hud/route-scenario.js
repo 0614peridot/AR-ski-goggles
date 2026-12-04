@@ -6,8 +6,8 @@
  * 2-4 Approaching — incident marker ─▶ 2-5 Arrived toast ─ hold L ─▶ 2-6 broadcast (Walkie talking)
  * ─ release ─▶ 2-7 HQ reply (Walkie receiving, auto-hides) ─▶ done
  *
- * Navigation runs on timers (it simulates skiing down); press / "confirm" skips ahead to the next frame.
- * At 2-5, holding L (key L, left grip) talks; press / "confirm" does a short hands-free broadcast instead.
+ * Every frame holds until the next press (controller A / trigger, Enter, "confirm"); ?autoplay uses timers.
+ * At 2-5, holding L (key L, left grip) talks; or press once to start talking and press again to release.
  */
 import { StatusBar } from '../ui/components/status-bar.js';
 import { NavPanel } from '../ui/components/nav-panel.js';
@@ -15,6 +15,7 @@ import { ArMarker } from '../ui/components/ar-marker.js';
 import { Toast } from '../ui/components/toast.js';
 import { WalkiePanel } from '../ui/components/walkie-panel.js';
 import { ArPath } from './ar-path.js';
+import { createFlow } from './flow.js';
 
 const LOCATION = 'Eagle Run · Tower 7';
 const BROADCAST = 'On scene at Eagle Run T7.';
@@ -34,9 +35,10 @@ const FRAMES = {
 /** How long each moving frame lasts before the next one (ms). */
 const DWELL = { '2-1': 4500, '2-2': 4000, '2-3': 2800, '2-4': 3500 };
 
-export function createRouteScenario(hud, { onStep } = {}) {
+export function createRouteScenario(hud, { onStep, auto = false } = {}) {
   let step = 'idle';
-  let run = 0;
+  const flow = createFlow({ auto });
+  const { live } = flow;
   let marker = null; // current marker element (reused while the type stays the same)
   let island = null;
 
@@ -45,8 +47,6 @@ export function createRouteScenario(hud, { onStep } = {}) {
   hud.world.append(pathBox, markerBox);
 
   const setStep = (s) => { step = s; onStep?.(s); };
-  const sleep = (ms, id) => new Promise((res, rej) => setTimeout(() => (id === run ? res() : rej(new Error('cancelled'))), ms));
-  const live = (fn) => async (...a) => { const id = run; try { await fn(id, ...a); } catch (e) { if (e.message !== 'cancelled') throw e; } };
 
   // ── Rendering helpers ─────────────────────────────────────────────────────
   function setStatus(f, animate) {
@@ -87,7 +87,7 @@ export function createRouteScenario(hud, { onStep } = {}) {
   const turnToast = () => Toast({ title: 'Turn right', caption: 'in 200 ft', icon: 'arrow-right' });
   const arrivedToast = () => Toast({ title: 'You’ve arrived', caption: LOCATION, icon: 'location' });
 
-  // ── Live flow ─────────────────────────────────────────────────────────────
+  // ── Live flow — each frame holds until the next press (A / Enter / "confirm") ──
   const goto = live(async (id, s) => {
     setStep(s);
     render(s);
@@ -96,59 +96,50 @@ export function createRouteScenario(hud, { onStep } = {}) {
     else if (s === '2-3') hud.set(hud.stack, turnToast());
     else if (s === '2-5') {
       await hud.set(hud.stack, arrivedToast());
-      await sleep(3000, id);
-      if (step === '2-5') hud.set(hud.stack, []);
-      return; // waits for L hold / press
+      if (!flow.auto) return; // stays until the press that starts the broadcast
+      await flow.sleep(3000, id);
+      hud.set(hud.stack, []);
+      return;
     }
-    if (DWELL[s]) { await sleep(DWELL[s], id); goto(ROUTE_STEPS[ROUTE_STEPS.indexOf(s) + 1]); }
+    if (DWELL[s]) { await flow.gate(id, DWELL[s]); goto(ROUTE_STEPS[ROUTE_STEPS.indexOf(s) + 1]); }
   });
 
-  const start = () => { run++; reset(); goto('2-1'); };
+  const start = () => { flow.bump(); reset(); goto('2-1'); };
 
-  /** Hold L — push-to-talk to All Patrol + HQ. The transcript streams while held. */
+  /** Hold L / left grip, or press at 2-5 — push-to-talk to All Patrol + HQ. The transcript streams while held. */
   const holdStart = live(async (id) => {
-    if (step !== '2-5') return;
-    run++; id = run; // stop the arrived-toast timer
     setStep('2-6');
     const panel = WalkiePanel({ state: 'talking', text: '“”' });
     await hud.set(hud.stack, panel);
     const out = panel.querySelector('.ds-walkie-panel__body');
     const words = BROADCAST.split(' ');
-    for (let i = 1; i <= words.length; i++) { out.textContent = `“${words.slice(0, i).join(' ')}${i < words.length ? '' : '”'}`; await sleep(180, id); }
-  });
+    for (let i = 1; i <= words.length; i++) { out.textContent = `“${words.slice(0, i).join(' ')}${i < words.length ? '' : '”'}`; await flow.sleep(180, id); }
+  }, () => step === '2-5');
 
-  /** Release L — the panel disappears (live audio, no "sent" state), then HQ answers. */
+  /** Release L, or press again — the panel disappears (live audio, no "sent" state), then HQ answers. */
   const holdEnd = live(async (id) => {
-    if (step !== '2-6') return;
-    run++; id = run;
     await hud.set(hud.stack, []);
-    await sleep(900, id);
+    await flow.sleep(900, id);
     setStep('2-7');
     await hud.set(hud.stack, WalkiePanel({ state: 'receiving', speaker: 'HQ', text: `“${REPLY}”` }));
-    await sleep(4500, id); // auto-hide
+    await flow.gate(id, 4500);
     await hud.set(hud.stack, []);
     setStep('done');
-  });
-
-  /** Hands-free broadcast (press / "confirm" at 2-5): talk for a moment, then release. */
-  const broadcast = live(async () => {
-    await holdStart();
-    await new Promise((r) => setTimeout(r, 600));
-    holdEnd();
-  });
+  }, () => step === '2-6');
 
   function press() {
+    if (flow.advance()) return;
     const i = ROUTE_STEPS.indexOf(step);
-    if (i >= 0 && i < 4) { run++; goto(ROUTE_STEPS[i + 1]); } // skip ahead while navigating
-    else if (step === '2-5') broadcast();
+    if (i >= 0 && i < 4) goto(ROUTE_STEPS[i + 1]); // pressed while a frame was still animating in
+    else if (step === '2-5') holdStart();
     else if (step === '2-6') holdEnd();
-    else if (step === '2-7') { run++; hud.set(hud.stack, []); setStep('done'); }
+    else if (step === '2-7') { flow.bump(); hud.set(hud.stack, []); setStep('done'); }
   }
 
   // ── Static frames (?step=2-x / Shift+1–7) — mirror the Figma frames ───────
   function show(s) {
     if (!FRAMES[s]) return;
-    run++;
+    flow.bump();
     island = null;
     setStep(s);
     render(s, { animate: false });
@@ -164,7 +155,7 @@ export function createRouteScenario(hud, { onStep } = {}) {
 
   function reset() { marker = null; island = null; pathBox.replaceChildren(); markerBox.replaceChildren(); }
   /** Leave scenario 2 (another scenario takes over the HUD). */
-  function stop() { run++; reset(); step = 'idle'; }
+  function stop() { flow.bump(); reset(); step = 'idle'; }
 
   return { start, show, press, holdStart, holdEnd, stop, get step() { return step; } };
 }

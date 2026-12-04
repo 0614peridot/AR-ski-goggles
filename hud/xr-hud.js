@@ -176,7 +176,12 @@ async function buildStyles() {
  * Quest controllers / hand tracking → goggle inputs.
  * press: trigger, A/X or pinch · rotate: thumbstick ← → · restart: B/Y · hold L (walkie): left grip
  */
-export function bindXrInput(renderer, { press, rotate, restart, holdStart = () => {}, holdEnd = () => {} }) {
+/**
+ * Quest-style controllers:
+ *   right A (lower button) / either trigger = press (next interaction) · left X (lower button) = menu open/close
+ *   thumbstick ← → = rotate (menu carousel, focus) · B / Y = restart · left grip (hold) = walkie push-to-talk
+ */
+export function bindXrInput(renderer, { press, rotate, restart, menu = () => {}, holdStart = () => {}, holdEnd = () => {} }) {
   const prev = new Map();
   renderer.xr.addEventListener('sessionstart', () => {
     renderer.xr.getSession().addEventListener('select', () => press());
@@ -187,17 +192,18 @@ export function bindXrInput(renderer, { press, rotate, restart, holdStart = () =
     for (const src of session.inputSources) {
       const gp = src.gamepad;
       if (!gp) continue;
-      const p = prev.get(src) || { x: 0, a: false, b: false, g: false };
+      const left = src.handedness === 'left';
+      const p = prev.get(src) || { x: 0, low: false, up: false, g: false };
       const x = gp.axes[2] ?? 0;
       if (Math.abs(x) > 0.6 && Math.abs(p.x) <= 0.6) rotate(Math.sign(x));
-      const b = !!gp.buttons[5]?.pressed;
-      if (b && !p.b) restart();
-      const a = !!gp.buttons[4]?.pressed;
-      if (a && !p.a) press();
-      const g = src.handedness === 'left' && !!gp.buttons[1]?.pressed;
+      const low = !!gp.buttons[4]?.pressed; // A (right) / X (left)
+      if (low && !p.low) (left ? menu : press)();
+      const up = !!gp.buttons[5]?.pressed; // B / Y
+      if (up && !p.up) restart();
+      const g = left && !!gp.buttons[1]?.pressed;
       if (g && !p.g) holdStart();
       if (!g && p.g) holdEnd();
-      prev.set(src, { x, a, b, g });
+      prev.set(src, { x, low, up, g });
     }
   };
 }

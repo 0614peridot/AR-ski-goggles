@@ -9,7 +9,8 @@ export function createHud(root = document.body) {
   const world = slot('hud-slot--world'); // world-anchored AR layer (path on the snow, markers)
   const status = slot('hud-slot--status');
   const stack = slot('hud-slot--stack');
-  stage.append(world, status, stack);
+  const menu = slot('hud-slot--menu'); // global menu, drawn over the stack (which is hidden while it is open)
+  stage.append(world, status, stack, menu);
   hud.append(stage);
   root.append(hud);
 
@@ -19,7 +20,7 @@ export function createHud(root = document.body) {
 
   return {
     root: hud, stage, size: { width: W, height: H },
-    world, status, stack,
+    world, status, stack, menu,
     /** Replace a slot's content. animate=false swaps instantly (state change inside the same panel). */
     async set(target, nodes, { animate = true } = {}) {
       const next = [].concat(nodes || []).filter(Boolean);

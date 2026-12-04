@@ -1,6 +1,7 @@
 /**
  * Scenario 4 · Ask for help — Figma section 317:4427 (frames 4-1 … 4-10).
- * 4-1 / 4-2 (menu → "Call") are the shared main menu in report-scenario.js; this module starts at 4-3.
+ * 4-1 / 4-2 (menu → "Call") are the global menu in global-menu.js; this module starts at 4-3.
+ * Each frame holds until the next press (controller A / trigger, Enter, "confirm"); ?autoplay uses timers.
  *
  * 4-3 Colleagues, available first ─ "Make a call" ─▶ 4-4 recognised ─▶ 4-5 Calling Chloe ─▶
  * 4-6 1:1 call, live transcript ─▶ 4-7 Chloe replies ─▶ (call ends) 4-8 Help confirmed · Chloe live marker ─▶
@@ -14,9 +15,9 @@ import { Transcript } from '../ui/components/transcript.js';
 import { Toast } from '../ui/components/toast.js';
 import { ArMarker } from '../ui/components/ar-marker.js';
 import { TaskRecap } from '../ui/components/task-recap.js';
+import { createFlow } from './flow.js';
 
 export const HELP_STEPS = ['4-3', '4-4', '4-5', '4-6', '4-7', '4-8', '4-9', '4-10'];
-export const HELP_PHRASES = ['make a call', 'end call'];
 const LOCATION = 'Eagle Run · Tower 7';
 const CONTACTS = [
   { name: 'Chloe Shin', detail: '0.3 mi', status: 'available' },
@@ -33,19 +34,21 @@ const lines = (first) => [
 ];
 const mmss = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 
-export function createHelpScenario(hud, { onStep } = {}) {
+export function createHelpScenario(hud, { onStep, auto = false } = {}) {
   let step = 'idle';
-  let run = 0;
   let clock = null;
   let focus = 0; // focused contact index
+  let seconds = 0;
+  let panel = null, transcript = null;
+  let partial = null;
+  const flow = createFlow({ auto });
+  const { live } = flow;
 
   const markerBox = layer();
   hud.world.append(markerBox);
 
   const setStep = (s) => { step = s; onStep?.(s); };
   const stopTimers = () => { clearInterval(clock); clock = null; };
-  const sleep = (ms, id) => new Promise((res, rej) => setTimeout(() => (id === run ? res() : rej(new Error('cancelled'))), ms));
-  const live = (fn) => async (...a) => { const id = ++run; try { await fn(id, ...a); } catch (e) { if (e.message !== 'cancelled') throw e; } };
 
   const callee = () => CONTACTS[focus];
   const first = () => callee().name.split(' ')[0];
@@ -61,7 +64,7 @@ export function createHelpScenario(hud, { onStep } = {}) {
     return m;
   };
 
-  // ── Live flow ─────────────────────────────────────────────────────────────
+  // ── Live flow — each frame holds until the next press (A / Enter / "confirm") ──
   const start = live(async () => {
     focus = 0;
     markerBox.replaceChildren();
@@ -76,54 +79,76 @@ export function createHelpScenario(hud, { onStep } = {}) {
     hud.set(hud.stack, list(), { animate: false });
   }
 
+  /** 4-3 "Make a call" → 4-4 (recognised, voice only) → 4-5 Calling. */
   const call = live(async (id, said) => {
-    if (step !== '4-3') return;
     if (said) {
       setStep('4-4');
       hud.add(hud.stack, VoiceFeedback({ state: 'recognized', text: `“${said}”` }));
-      await sleep(900, id);
+      await flow.sleep(900, id);
     }
     setStep('4-5');
     await hud.set(hud.stack, CallPanel({ state: 'connecting', title: callee().name, caption: 'Calling…', onEnd: () => endCall() }));
-    await sleep(1800, id);
+    await flow.gate(id, 1800);
+    talk();
+  }, () => step === '4-3');
 
+  /** 4-6 Connected — you ask for help. */
+  const talk = live(async (id) => {
     setStep('4-6');
-    let seconds = 0;
-    const panel = activePanel(0);
-    const transcript = Transcript({ chip: LOCATION });
+    seconds = 0;
+    panel = activePanel(0);
+    transcript = Transcript({ chip: LOCATION });
     await hud.set(hud.stack, [panel, transcript]);
+    stopTimers();
     clock = setInterval(() => {
       seconds += 1;
-      const cap = panel.querySelector('.ds-text-stack__caption');
+      const cap = panel?.querySelector('.ds-text-stack__caption');
       if (cap) cap.textContent = mmss(seconds);
     }, 1000);
-    for (const [i, line] of lines(first()).entries()) {
-      if (i === 1) setStep('4-7');
-      const el = transcript.addLine({ speaker: line.speaker, text: '' });
-      const out = el.querySelector('.ds-transcript-line__text');
-      const words = line.text.split(' ');
-      for (let w = 1; w <= words.length; w++) { out.textContent = words.slice(0, w).join(' '); await sleep(110, id); }
-      await sleep(i === 2 ? 1800 : 1100, id);
-    }
-    endCall();
-  });
+    await streamLine(lines(first())[0], id);
+    await flow.gate(id, 1100);
+    answer();
+  }, () => step === '4-5');
 
+  /** 4-7 Chloe replies. */
+  const answer = live(async (id) => {
+    finishPartial();
+    setStep('4-7');
+    const [, l1, l2] = lines(first());
+    await streamLine(l1, id);
+    await flow.sleep(1100, id);
+    await streamLine(l2, id);
+    await flow.gate(id, 1800);
+    endCall();
+  }, () => step === '4-6');
+
+  async function streamLine({ speaker, text }, id) {
+    const el = transcript.addLine({ speaker, text: '' });
+    const out = el.querySelector('.ds-transcript-line__text');
+    partial = { out, text };
+    const words = text.split(' ');
+    for (let w = 1; w <= words.length; w++) { out.textContent = words.slice(0, w).join(' '); await flow.sleep(110, id); }
+    partial = null;
+  }
+  function finishPartial() { if (partial) partial.out.textContent = partial.text; partial = null; }
+
+  /** 4-8 Call ended — help confirmed, Chloe's live marker. */
   const endCall = live(async (id) => {
-    if (!['4-5', '4-6', '4-7'].includes(step)) return;
-    stopTimers();
+    stopTimers(); partial = null; panel = transcript = null;
     setStep('4-8');
     hud.set(markerBox, marker());
     await hud.set(hud.stack, toast());
-    await sleep(4000, id);
+    await flow.gate(id, 4000);
     recap();
-  });
+  }, () => ['4-5', '4-6', '4-7'].includes(step));
 
+  /** 4-9 Task complete — the recap counts down (as designed); a press returns straight away. */
   const recap = live(async (id) => {
     setStep('4-9');
     const card = TaskRecap({ chips: [{ label: 'Photo 1', icon: 'photo' }, { label: 'High', icon: 'warning' }, { label: `${first()} arriving`, icon: 'navigation' }] });
     await hud.set(hud.stack, card);
     const cap = card.querySelector('.ds-task-recap__caption');
-    for (let n = 5; n > 0; n--) { if (cap) cap.textContent = `Returning to idle in ${n} sec`; await sleep(1000, id); }
+    for (let n = 5; n > 0; n--) { if (cap) cap.textContent = `Returning to idle in ${n} sec`; await flow.sleep(1000, id); }
     idle();
   });
 
@@ -135,23 +160,25 @@ export function createHelpScenario(hud, { onStep } = {}) {
   });
 
   function press(said) {
+    if (flow.advance()) return;
     said = typeof said === 'string' ? said : undefined;
     if (step === '4-3') call(said);
-    else if (['4-5', '4-6', '4-7'].includes(step)) endCall();
+    else if (step === '4-5') talk();
+    else if (step === '4-6') answer();
+    else if (step === '4-7') endCall();
     else if (step === '4-8') recap();
     else if (step === '4-9') idle();
   }
 
   function voice(phrase) {
     if (phrase === 'make a call' && step === '4-3') { call('Make a call'); return true; }
-    if (phrase === 'end call' && ['4-5', '4-6', '4-7'].includes(step)) { endCall(); return true; }
     return false;
   }
 
   // ── Static frames (?step=4-x) — mirror the Figma frames ───────────────────
   function show(s) {
     if (!HELP_STEPS.includes(s)) return;
-    run++; stopTimers();
+    flow.bump(); stopTimers();
     focus = 0;
     setStep(s);
     hud.set(hud.status, StatusBar(), { animate: false });
@@ -171,7 +198,7 @@ export function createHelpScenario(hud, { onStep } = {}) {
     hud.set(hud.stack, frames[s](), { animate: false });
   }
 
-  function stop() { run++; stopTimers(); markerBox.replaceChildren(); step = 'idle'; }
+  function stop() { flow.bump(); stopTimers(); markerBox.replaceChildren(); step = 'idle'; }
 
   return { start, show, press, rotate, voice, stop, get step() { return step; } };
 }

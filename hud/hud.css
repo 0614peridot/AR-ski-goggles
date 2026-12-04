@@ -32,3 +32,21 @@
 .hud-slot--menu { position: absolute; top: 110px; left: 0; right: 0; display: flex; justify-content: center; }
 .hud-slot--menu > * { pointer-events: auto; }
 .hud-stage[data-menu-open] .hud-slot--stack { visibility: hidden; }
+
+/* 3D slope: wayfinding and the accident pin are drawn in the world (env/world-ar.js), not on the glass. */
+.hud-stage[data-env="3d"] .hud-ar-path, .hud-stage[data-env="3d"] .hud-route-marker { display: none; }
+
+/* Mic state on the glass (visible in the headset): small pill under the stack area. */
+.hud-mic {
+  position: absolute; left: 50%; top: 880px; translate: -50% 0;
+  display: flex; align-items: center; gap: var(--space-200);
+  padding: var(--space-100) var(--space-300) var(--space-100) var(--space-200);
+  border-radius: var(--radius-full); background: var(--color-bg-container);
+  color: var(--color-text-secondary); font: 400 var(--font-size-body)/var(--line-height-body) var(--font-family-base);
+  white-space: nowrap; max-width: 600px; overflow: hidden; text-overflow: ellipsis;
+}
+.hud-mic:empty { display: none; }
+.hud-mic::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--color-text-secondary); flex: none; }
+.hud-mic[data-state="listening"] { color: var(--color-text-primary); }
+.hud-mic[data-state="listening"]::before { background: var(--color-status-available); }
+.hud-mic[data-state="denied"]::before, .hud-mic[data-state="error"]::before { background: var(--color-status-danger); }

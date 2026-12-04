@@ -59,11 +59,16 @@ function vosk({ match, fire, onState, onHeard, phrases }) {
     if (wanted) return;
     wanted = true;
     try {
-      onState('loading');
+      onState('loading', 'mic');
       // getUserMedia first, while we still have the click's user activation.
       stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 } });
+      onState('loading', 'model'); // permission granted; the model may still be downloading
       ctx = new (window.AudioContext || window.webkitAudioContext)();
       await ctx.resume();
+      // Headsets suspend audio when the immersive session starts or the page is hidden: wake it up again.
+      ctx.onstatechange = () => { if (wanted && ctx?.state === 'suspended') ctx.resume().catch(() => {}); };
+      // The mic can be taken away (entering VR, another app): reopen it.
+      stream.getAudioTracks()[0]?.addEventListener('ended', () => { if (wanted) { wanted = false; teardown(); start(); } });
       if (!model) { await loadScript(VOSK_SCRIPT); model = await window.Vosk.createModel(VOSK_MODEL); }
       if (!wanted) return teardown();
       recognizer = new model.KaldiRecognizer(ctx.sampleRate, grammar);
@@ -102,7 +107,10 @@ function vosk({ match, fire, onState, onHeard, phrases }) {
   }
   function stop() { wanted = false; teardown(); onState('off'); }
 
-  return { supported: true, start, stop, toggle() { wanted ? stop() : start(); }, get on() { return wanted; } };
+  /** Resume audio after the browser suspended it (call on XR session start / page visible). */
+  function resume() { if (wanted && ctx && ctx.state !== 'running') ctx.resume().catch(() => {}); }
+
+  return { supported: true, start, stop, resume, toggle() { wanted ? stop() : start(); }, get on() { return wanted; } };
 }
 
 function loadScript(src) {
@@ -155,7 +163,7 @@ function webSpeech({ match, fire, onState }) {
   function start() { wanted = true; if (!running) try { rec.start(); } catch {} }
   function stop() { wanted = false; try { rec.stop(); } catch {} }
 
-  return { supported: true, start, stop, toggle() { wanted ? stop() : start(); }, get on() { return wanted; } };
+  return { supported: true, start, stop, resume() {}, toggle() { wanted ? stop() : start(); }, get on() { return wanted; } };
 }
 
-function stub() { return { supported: false, start() {}, stop() {}, toggle() {}, get on() { return false; } }; }
+function stub() { return { supported: false, start() {}, stop() {}, resume() {}, toggle() {}, get on() { return false; } }; }

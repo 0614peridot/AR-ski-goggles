@@ -63,7 +63,7 @@ export function createRouteScenario(hud, { onStep, auto = false } = {}) {
     if (!m) { marker = null; hud.set(markerBox, [], { animate }); return; }
     if (!marker || marker.dataset.type !== m.type) {
       marker = ArMarker({ type: m.type, caption: m.caption });
-      marker.classList.add('hud-world-marker');
+      marker.classList.add('hud-world-marker', 'hud-route-marker');
       place(marker, m);
       hud.set(markerBox, marker, { animate });
       return;

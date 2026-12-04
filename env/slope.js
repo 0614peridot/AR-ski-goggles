@@ -168,7 +168,14 @@ export function createSlopeEnvironment({ scene, rig }) {
     return Math.atan2(Math.min(H(tx, tz), p.y) + 0.2 - (p.y + EYE), 22);
   }
 
-  return { update, reset, root };
+  return {
+    update, reset, root,
+    /** Route geometry for world-locked AR (env/world-ar.js). */
+    routeAt, length: L, height: H,
+    incident: incP.clone(),
+    /** Distance travelled along the route (m). */
+    get s() { return S.s; },
+  };
 }
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));

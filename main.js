@@ -5,6 +5,7 @@ import { createStory, VOICE_PHRASES } from './hud/story.js';
 import { createVoice } from './hud/voice.js';
 import { createXrHud, bindXrInput } from './hud/xr-hud.js';
 import { createSlopeEnvironment } from './env/slope.js';
+import { createWorldAr } from './env/world-ar.js';
 
 // ---------- HUD (head-locked UI · scenario 1 Call from HQ → scenario 2 Find the spot) ----------
 const params = new URLSearchParams(location.search);
@@ -38,7 +39,8 @@ const autoplay = params.has('autoplay') ? (s) => {
   if (s === 'done') after(2500, 'done', () => { if (scenario.step === 'done') scenario.press(); });
 } : undefined;
 const hud = createHud();
-const scenario = createStory(hud, { onStep: autoplay, auto: params.has('autoplay') });
+let worldAr = null; // 3D slope only: world-locked accident pin + wayfinding arrows
+const scenario = createStory(hud, { onStep: (s) => { worldAr?.setStep(s); autoplay?.(s); }, auto: params.has('autoplay') });
 let hudStarted = false;
 const startHud = () => {
   if (hudStarted) return;
@@ -82,9 +84,14 @@ if (previewXrHud) { hud.root.style.opacity = '0'; xrHud.setEnabled(true, 'screen
 renderer.xr.addEventListener('sessionstart', () => xrHud.setEnabled(true, 'xr'));
 renderer.xr.addEventListener('sessionend', () => xrHud.setEnabled(previewXrHud, 'screen'));
 
-// ---------- Voice: saying "confirm" advances ----------
-// The mic opens on the first click / key press (browsers want a gesture; VR can't show the permission prompt).
+// ---------- Voice: saying a button label presses it ----------
+// The mic opens on the first click / key press (browsers want a gesture). The permission prompt can't be
+// answered inside VR, so ENTER VR first opens the mic and only enters once the microphone is allowed.
+// The mic state is mirrored on the HUD itself (#hud-mic), so it is visible in the headset too.
 const voiceStatus = document.getElementById('voice-status');
+const hudMic = document.createElement('div');
+hudMic.className = 'hud-mic';
+hud.stage.append(hudMic);
 const VOICE_LABEL = {
   unsupported: 'Voice: not supported in this browser — press C instead',
   off: 'Voice off — V to turn on',
@@ -93,28 +100,53 @@ const VOICE_LABEL = {
   denied: 'Microphone blocked — allow it in the address bar',
   error: 'Voice error',
 };
+const HUD_MIC_LABEL = {
+  unsupported: 'Voice not supported', off: 'Mic off', loading: 'Loading voice…',
+  listening: 'Listening', denied: 'Mic blocked', error: 'Voice error',
+};
+let voiceState = 'off';
+let micAllowed = false;
 let heardTimer = null;
+const setMic = (state, text) => {
+  voiceStatus.dataset.state = state; hudMic.dataset.state = state;
+  voiceStatus.textContent = text ?? VOICE_LABEL[state];
+  hudMic.textContent = text ?? HUD_MIC_LABEL[state];
+};
 const voice = createVoice({
   // ?voice=web uses the browser's built-in recogniser instead of the on-device Vosk model.
   engine: params.get('voice') === 'web' ? 'web' : 'vosk',
   phrases: VOICE_PHRASES,
   onCommand: (cmd) => scenario.command(cmd),
   onState: (state, detail) => {
-    voiceStatus.dataset.state = state;
-    voiceStatus.textContent = VOICE_LABEL[state] + (state === 'error' && detail ? ` (${detail})` : '');
+    voiceState = state;
+    if (detail === 'model' || state === 'listening') micAllowed = true;
+    if (state === 'loading' && detail === 'mic') { setMic(state, 'Allow the microphone…'); return; }
+    setMic(state, VOICE_LABEL[state] + (state === 'error' && detail ? ` (${detail})` : ''));
+    hudMic.textContent = HUD_MIC_LABEL[state];
   },
   // Show what the recogniser heard, so it's clear the mic works even when no command matched.
   onHeard: (text) => {
     voiceStatus.textContent = `Heard: “${text}”`;
+    hudMic.textContent = `“${text}”`;
     clearTimeout(heardTimer);
-    heardTimer = setTimeout(() => { if (voiceStatus.dataset.state === 'listening') voiceStatus.textContent = VOICE_LABEL.listening; }, 2500);
+    heardTimer = setTimeout(() => { if (voiceState === 'listening') setMic('listening'); }, 2500);
   },
 });
 if (voice.supported) voiceStatus.textContent = 'Click or press any key to turn on the mic (say a button label)';
-const armVoice = () => { if (voice.supported && !params.has('novoice')) voice.start(); };
+const voiceWanted = voice.supported && !params.has('novoice');
+const armVoice = () => { if (voiceWanted) voice.start(); };
 window.addEventListener('pointerdown', armVoice, { once: true });
 window.addEventListener('keydown', (e) => { if (e.key !== 'v' && e.key !== 'V') armVoice(); }, { once: true });
 window.addEventListener('keydown', (e) => { if ((e.key === 'v' || e.key === 'V') && !e.repeat) voice.toggle(); });
+// ENTER VR: hold the click until the microphone has been allowed (the prompt is invisible inside VR).
+window.addEventListener('click', (e) => {
+  if (!e.target.closest?.('#VRButton') || !voiceWanted || micAllowed || ['denied', 'unsupported', 'error'].includes(voiceState)) return;
+  e.stopPropagation(); e.preventDefault();
+  armVoice();
+  voiceStatus.textContent = 'Allow the microphone, then press ENTER VR again';
+}, true);
+renderer.xr.addEventListener('sessionstart', () => voice.resume());
+document.addEventListener('visibilitychange', () => voice.resume());
 
 // ---------- Environment ----------
 const hideLoading = () => {
@@ -126,7 +158,13 @@ const hideLoading = () => {
 };
 let environment = null; // 360 sphere (use360)
 let slope = null;       // 3D slope (default)
-if (use360) setup360(); else { slope = createSlopeEnvironment({ scene, rig }); hideLoading(); }
+if (use360) setup360();
+else {
+  slope = createSlopeEnvironment({ scene, rig });
+  worldAr = createWorldAr({ scene, slope });
+  hud.stage.dataset.env = '3d'; // the flat AR path / route markers give way to the 3D ones
+  hideLoading();
+}
 
 function setup360() {
   const geometry = new THREE.SphereGeometry(500, 96, 48);
@@ -217,6 +255,7 @@ renderer.setAnimationLoop(() => {
     if (environment) { renderer.xr.getCamera().getWorldPosition(headPosition); environment.position.copy(headPosition); }
     pollXrInput();
   }
+  worldAr?.update(dt, renderer.xr.isPresenting ? renderer.xr.getCamera() : camera);
   xrHud.update();
   renderer.render(scene, camera);
 });

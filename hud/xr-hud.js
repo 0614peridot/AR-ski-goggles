@@ -43,7 +43,7 @@ export function createXrHud({ renderer, camera, hud }) {
 
   new MutationObserver(() => { dirty = true; }).observe(hud.stage, { subtree: true, childList: true, characterData: true, attributes: true });
 
-  const ready = buildStyles().then((css) => { styleText = css; dirty = true; }).catch((e) => console.warn('[xr-hud] styles', e));
+  const ready = sharedStyles().then((css) => { styleText = css; dirty = true; }).catch((e) => console.warn('[xr-hud] styles', e));
 
   /** 'xr' = fixed angular size in the headset; 'screen' = fills the desktop view exactly (for checking). */
   function place(mode) {
@@ -105,6 +105,41 @@ export function createXrHud({ renderer, camera, hud }) {
   }
 
   return { mesh, ready, setEnabled, update, get enabled() { return enabled; } };
+}
+
+let stylesPromise = null;
+/** The self-contained stylesheet (rules + icons + Inter), built once and shared. */
+export function sharedStyles() { return (stylesPromise ||= buildStyles()); }
+
+/**
+ * Rasterise a design-system element (e.g. an AR Marker) onto a canvas, for use as a texture in the 3D scene.
+ * The element is laid out off-screen with the page's styles, then drawn at `pixelRatio`.
+ * @returns {Promise<{canvas: HTMLCanvasElement, width: number, height: number}>} width/height in CSS px
+ */
+export async function rasteriseElement(el, { pixelRatio = 2, canvas = document.createElement('canvas') } = {}) {
+  const css = await sharedStyles();
+  const host = document.createElement('div');
+  host.style.cssText = 'position:fixed;left:-10000px;top:0;display:inline-block;';
+  host.append(el);
+  document.body.append(host);
+  const { width: w, height: h } = el.getBoundingClientRect();
+  const width = Math.ceil(w), height = Math.ceil(h);
+  const clone = el.cloneNode(true);
+  host.remove();
+  const svg =
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${width * pixelRatio}" height="${height * pixelRatio}">` +
+    `<foreignObject x="0" y="0" width="${width * pixelRatio}" height="${height * pixelRatio}">` +
+    `<div xmlns="http://www.w3.org/1999/xhtml" style="width:${width}px;height:${height}px;transform:scale(${pixelRatio});transform-origin:0 0;">` +
+    `<style>${css}</style>${new XMLSerializer().serializeToString(clone)}</div></foreignObject></svg>`;
+  const img = new Image();
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  await img.decode();
+  canvas.width = width * pixelRatio;
+  canvas.height = height * pixelRatio;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(img, 0, 0);
+  return { canvas, width, height };
 }
 
 /** Clone a subtree, freezing the current value of running animations (opacity/translate) as inline style. */

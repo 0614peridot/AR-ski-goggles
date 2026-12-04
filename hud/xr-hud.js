@@ -85,6 +85,8 @@ export function createXrHud({ renderer, camera, hud }) {
   }
 
   async function rasterise() {
+    // Photos added after start-up (capture panel, voice note) must be inlined before cloning.
+    await Promise.all([...hud.stage.querySelectorAll('img')].filter((i) => i.src && !i.src.startsWith('data:') && !inlineCache.has(i.src)).map((i) => toDataUrl(i.src).catch(() => null)));
     const clone = cloneWithLiveStyles(hud.stage);
     clone.style.transform = 'none';
     clone.style.left = '0';

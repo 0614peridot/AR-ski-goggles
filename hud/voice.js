@@ -1,6 +1,7 @@
 /**
  * Voice commands — Web Speech API (SpeechRecognition), always listening once started.
- * Recognises "confirm" anywhere in an utterance (interim results too, so it reacts while you are still speaking).
+ * Recognises "confirm" — plus any extra phrases (the voice labels on screen: "capture", "send report"…) —
+ * anywhere in an utterance (interim results too, so it reacts while you are still speaking).
  *
  * Needs a secure context (https or localhost) and microphone permission. The permission prompt can't be
  * shown inside an immersive VR session, so start it (click / V) before entering VR. Recognition runs in
@@ -13,10 +14,14 @@ const CONFIRM = /\b(confirm(ed|s)?|conform|confirmation)\b/i;
 
 /**
  * @param {object} o
- * @param {(cmd: 'confirm', heard: string) => void} o.onCommand
+ * @param {(cmd: string, heard: string) => void} o.onCommand   cmd = 'confirm' or one of o.phrases
+ * @param {string[]} [o.phrases]   extra lower-case phrases to listen for (longest match wins)
  * @param {(state: 'unsupported'|'off'|'listening'|'denied'|'error', detail?: string) => void} [o.onState]
  */
-export function createVoice({ onCommand, onState = () => {} }) {
+export function createVoice({ onCommand, onState = () => {}, phrases = [] }) {
+  const extra = [...phrases].sort((a, b) => b.length - a.length)
+    .map((p) => [p, new RegExp(`\\b${p.replace(/[-\s]+/g, '[-\\s]?')}\\b`, 'i')]);
+  const match = (t) => (CONFIRM.test(t) ? 'confirm' : extra.find(([, re]) => re.test(t))?.[0]);
   if (!Recognition) { onState('unsupported'); return { supported: false, start() {}, stop() {}, toggle() {}, get on() { return false; } }; }
 
   const rec = new Recognition();
@@ -46,12 +51,13 @@ export function createVoice({ onCommand, onState = () => {} }) {
       if (firedFor.has(i)) continue;
       const r = e.results[i];
       const heard = [...r].map((a) => a.transcript).join(' | ');
-      if (!CONFIRM.test(heard)) continue;
+      const cmd = match(r[0].transcript) || match(heard);
+      if (!cmd) continue;
       firedFor.add(i);
       const now = performance.now();
       if (now - lastFire < 1200) continue; // one command per utterance
       lastFire = now;
-      onCommand('confirm', r[0].transcript.trim());
+      onCommand(cmd, r[0].transcript.trim());
     }
   };
 

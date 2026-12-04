@@ -3,6 +3,8 @@ import { VRButton } from 'three/addons/webxr/VRButton.js';
 import { createHud } from './hud/hud.js';
 import { createStory } from './hud/story.js';
 import { createVoice } from './hud/voice.js';
+import { REPORT_PHRASES } from './hud/report-scenario.js';
+import { HELP_PHRASES } from './hud/help-scenario.js';
 import { createXrHud, bindXrInput } from './hud/xr-hud.js';
 
 // ---------- HUD (head-locked UI · scenario 1 Call from HQ → scenario 2 Find the spot) ----------
@@ -10,6 +12,7 @@ const params = new URLSearchParams(location.search);
 const startStep = params.get('step'); // e.g. ?step=1-5 or ?step=2-3 shows that frame
 // ?autoplay — hands-free demo: picks up, rotates to "Skip" and back, "Add & Go", rides the route, broadcasts, then loops.
 let rotatedOnce = false;
+let helpNext = false; // second time through the menu → rotate on to "Call"
 const after = (ms, expectStep, fn) => setTimeout(() => { if (scenario.step === expectStep) fn(); }, ms);
 const autoplay = params.has('autoplay') ? (s) => {
   if (s === '1-1') { rotatedOnce = false; after(2500, '1-1', scenario.press); }
@@ -17,7 +20,23 @@ const autoplay = params.has('autoplay') ? (s) => {
   if (s === '1-7') after(1200, '1-7', scenario.rotate);
   if (s === '2-5') after(3800, '2-5', scenario.holdStart);
   if (s === '2-6') after(2200, '2-6', scenario.holdEnd);
-  if (s === 'done') after(3000, 'done', () => { if (scenario.step === 'done') scenario.restart(); });
+  if (s === '3-1') after(1200, '3-1', () => scenario.rotate(1));
+  if (s === '3-2') after(1200, '3-2', scenario.press);
+  if (s === '3-3') after(1800, '3-3', () => scenario.command('capture'));
+  if (s === '3-5') after(1800, '3-5', () => scenario.command('record'));
+  if (s === '3-6') after(9000, '3-6', () => scenario.command('done'));
+  if (s === '3-7') after(2200, '3-7', () => scenario.command('set severity'));
+  if (s === '3-8') { after(1000, '3-8', () => scenario.rotate(1)); }
+  if (s === '3-9') after(900, '3-9', () => { if (document.querySelector('.ds-severity-selector[data-level="high"]')) scenario.press(); else scenario.rotate(1); });
+  if (s === '3-10') after(2000, '3-10', () => scenario.command('send report'));
+  if (s === '4-1') after(1000, '4-1', () => scenario.rotate(1));
+  if (s === '3-2' && helpNext) after(900, '3-2', () => scenario.rotate(1));
+  if (s === '4-2') after(1200, '4-2', scenario.press);
+  if (s === '4-3') after(2000, '4-3', () => scenario.command('make a call'));
+  if (s === '3-11') helpNext = true;
+  if (s === '4-10') helpNext = false;
+  // 'done' → press = the next section (menu / back to scenario 1); a skipped task loops straight away.
+  if (s === 'done') after(2500, 'done', () => { if (scenario.step === 'done') scenario.press(); });
 } : undefined;
 const hud = createHud();
 const scenario = createStory(hud, { onStep: autoplay });
@@ -49,7 +68,7 @@ scene.add(camera); // the XR HUD plane is a child of the camera (head-locked)
 // ?hud=xr shows that plane on desktop too (DOM HUD hidden) to check what the headset will display.
 const xrHud = createXrHud({ renderer, camera, hud });
 const pollXrInput = bindXrInput(renderer, {
-  press: () => scenario.press(), rotate: () => scenario.rotate(), restart: () => scenario.restart(),
+  press: () => scenario.press(), rotate: (dir) => scenario.rotate(dir), restart: () => scenario.restart(),
   holdStart: () => scenario.holdStart(), holdEnd: () => scenario.holdEnd(),
 });
 const previewXrHud = params.get('hud') === 'xr';
@@ -63,12 +82,13 @@ const voiceStatus = document.getElementById('voice-status');
 const VOICE_LABEL = {
   unsupported: 'Voice: not supported in this browser — press C instead',
   off: 'Voice off — V to turn on',
-  listening: 'Listening — say “confirm”',
+  listening: 'Listening — say “confirm” or a button label',
   denied: 'Microphone blocked — allow it in the address bar',
   error: 'Voice error',
 };
 const voice = createVoice({
-  onCommand: () => scenario.confirm(),
+  phrases: [...REPORT_PHRASES, ...HELP_PHRASES],
+  onCommand: (cmd) => scenario.command(cmd),
   onState: (state, detail) => {
     voiceStatus.dataset.state = state;
     voiceStatus.textContent = VOICE_LABEL[state] + (state === 'error' && detail ? ` (${detail})` : '');

@@ -108,7 +108,7 @@ const VOICE_LABEL = {
   unsupported: 'Voice: not supported in this browser — press C instead',
   off: 'Voice off — V to turn on',
   loading: 'Loading speech model… (first time ~40 MB)',
-  listening: 'Listening — say a button label (“pick up”, “dismiss”…), “next” or “menu”',
+  listening: 'Listening — “next”/“before” moves · “confirm” selects · try “take picture”, “message”, or “call Sam”',
   denied: 'Microphone blocked — allow it in the address bar',
   error: 'Voice error',
 };
@@ -144,7 +144,7 @@ const voice = createVoice({
     heardTimer = setTimeout(() => { if (voiceState === 'listening') setMic('listening'); }, 2500);
   },
 });
-if (voice.supported) voiceStatus.textContent = 'Click or press any key to turn on the mic (say a button label)';
+if (voice.supported) voiceStatus.textContent = 'Click or press any key to turn on the mic (say “confirm” or an exact button label)';
 const voiceWanted = voice.supported && !params.has('novoice');
 const armVoice = () => { if (voiceWanted) voice.start(); };
 window.addEventListener('pointerdown', armVoice, { once: true });
@@ -157,8 +157,13 @@ window.addEventListener('click', (e) => {
   armVoice();
   voiceStatus.textContent = 'Allow the microphone, then press ENTER VR again';
 }, true);
-renderer.xr.addEventListener('sessionstart', () => voice.resume());
-document.addEventListener('visibilitychange', () => voice.resume());
+renderer.xr.addEventListener('sessionstart', () => {
+  voice.resume();
+  // Quest suspends Web Audio when the system menu covers the immersive session.
+  // Resume again when the session becomes visible instead of leaving the headset mic silent.
+  renderer.xr.getSession()?.addEventListener('visibilitychange', () => voice.resume());
+});
+document.addEventListener('visibilitychange', () => { if (!document.hidden) voice.resume(); });
 
 // ---------- Environment ----------
 const hideLoading = () => {

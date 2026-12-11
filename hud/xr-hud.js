@@ -41,6 +41,7 @@ export function createXrHud({ renderer, camera, hud }) {
   let busySince = 0, lastDraw = 0;
   let enabled = false;
   let placement = 'xr';
+  let wasAnimating = false;
 
   new MutationObserver(() => { dirty = true; }).observe(hud.stage, { subtree: true, childList: true, characterData: true, attributes: true });
 
@@ -78,6 +79,11 @@ export function createXrHud({ renderer, camera, hud }) {
     if (!enabled || !styleText) return;
     if (placement === 'screen') place('screen');
     const animating = hud.stage.getAnimations({ subtree: true }).length > 0;
+    // A texture captured near the transparent end of a leave animation can look
+    // like the whole HUD vanished. Always capture the settled DOM on the first
+    // frame after all enter/leave animations finish.
+    if (wasAnimating && !animating) dirty = true;
+    wasAnimating = animating;
     const now = performance.now();
     if (busy && now - busySince > 2000) busy = false; // a render that never finished must not freeze the HUD
     if (now - lastDraw > 1000) dirty = true;          // and redraw at least once a second, whatever happened
@@ -212,37 +218,70 @@ async function buildStyles() {
 }
 
 /**
- * Quest controllers / hand tracking → goggle inputs.
- * press: trigger, A/X or pinch · rotate: thumbstick ← → · restart: B/Y · hold L (walkie): left grip
- */
-/**
  * Quest-style controllers:
- *   right A (lower button) / either trigger = press (next interaction) · left X (lower button) = menu open/close
- *   thumbstick ← → = rotate (menu carousel, focus) · B / Y = restart · left grip (hold) = walkie push-to-talk
+ *   right trigger = press/confirm · right thumbstick ← → = rotate (menu carousel, focus)
+ *   left X = menu open/close · left trigger (hold) = walkie push-to-talk · B / Y = restart
+ *
+ * WebXR's `select` event is deliberately not used here. Quest emits it for the
+ * trigger, and handling both that event and the gamepad edge can advance two
+ * states for one physical press. Polling also gives us the trigger release that
+ * push-to-talk requires.
  */
 export function bindXrInput(renderer, { press, rotate, restart, menu = () => {}, holdStart = () => {}, holdEnd = () => {} }) {
   const prev = new Map();
-  renderer.xr.addEventListener('sessionstart', () => {
-    renderer.xr.getSession().addEventListener('select', () => press());
-  });
+  const releaseAll = () => {
+    if ([...prev.values()].some((state) => state.talking)) holdEnd();
+    prev.clear();
+  };
+  renderer.xr.addEventListener('sessionstart', releaseAll);
+  renderer.xr.addEventListener('sessionend', releaseAll);
+
   return function poll() {
     const session = renderer.xr.getSession();
     if (!session) return;
+    const seen = new Set();
     for (const src of session.inputSources) {
       const gp = src.gamepad;
       if (!gp) continue;
+      seen.add(src);
       const left = src.handedness === 'left';
-      const p = prev.get(src) || { x: 0, low: false, up: false, g: false };
-      const x = gp.axes[2] ?? 0;
-      if (Math.abs(x) > 0.6 && Math.abs(p.x) <= 0.6) rotate(Math.sign(x));
-      const low = !!gp.buttons[4]?.pressed; // A (right) / X (left)
-      if (low && !p.low) (left ? menu : press)();
-      const up = !!gp.buttons[5]?.pressed; // B / Y
-      if (up && !p.up) restart();
-      const g = left && !!gp.buttons[1]?.pressed;
-      if (g && !p.g) holdStart();
-      if (!g && p.g) holdEnd();
-      prev.set(src, { x, low, up, g });
+      const right = src.handedness === 'right';
+      const p = prev.get(src) || { stickLatched: false, trigger: false, xButton: false, upper: false, talking: false };
+
+      // The WebXR standard mapping reserves axes 0/1 for a touchpad and 2/3
+      // for the thumbstick. Some runtimes omit the unused touchpad pair.
+      const x = gp.axes.length >= 4 ? (gp.axes[2] ?? 0) : (gp.axes[0] ?? 0);
+      const magnitude = Math.abs(x);
+      let stickLatched = p.stickLatched;
+      if (!stickLatched && right && magnitude >= 0.65) {
+        rotate(Math.sign(x));
+        stickLatched = true;
+      } else if (stickLatched && magnitude <= 0.35) {
+        stickLatched = false;
+      }
+
+      const trigger = !!gp.buttons[0]?.pressed;
+      if (right && trigger && !p.trigger) press();
+
+      const xButton = left && !!gp.buttons[4]?.pressed;
+      if (xButton && !p.xButton) menu();
+
+      const talking = left && trigger;
+      if (talking && !p.talking) holdStart();
+      if (!talking && p.talking) holdEnd();
+
+      const upper = !!gp.buttons[5]?.pressed; // right B / left Y
+      if (upper && !p.upper) restart();
+
+      prev.set(src, { stickLatched, trigger, xButton, upper, talking });
+    }
+
+    // A controller can disappear while its trigger is held (sleep, tracking
+    // loss, Meta menu). Always close the walkie gate instead of leaving it on.
+    for (const [src, state] of prev) {
+      if (seen.has(src)) continue;
+      if (state.talking) holdEnd();
+      prev.delete(src);
     }
   };
 }

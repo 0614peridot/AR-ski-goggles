@@ -23,7 +23,7 @@ Once finished, they can either press the UI button with their hand or use gaze i
 The user can replay or re-record the voice memo. Once satisfied, they send it to the selected patroller.
 
 ### 6. Receive a Call
- A few seconds later, the user receives an incoming call from that patroller. They answer by pressing the UI button or using gaze-and-tap interaction.
+A few seconds later, the user receives an incoming call from that patroller. They answer by pressing the UI button or using gaze-and-tap interaction.
 
 ### 7. Call Transcript
 During the call, both speakers' voices are automatically transcribed, helping them understand each other even in a noisy environment.

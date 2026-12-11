@@ -151,6 +151,12 @@ export function createReportScenario(hud, { onStep, auto = false } = {}) {
     return false;
   }
 
+  /** Global voice shortcut: enter the camera flow and take the photo in one utterance. */
+  async function takePicture(said = 'Take picture') {
+    if (step !== '3-3') await openCamera();
+    if (step === '3-3') await capture(said);
+  }
+
   // ── Static frames (?step=3-x / Alt+3…0,-) — mirror the Figma frames ───────
   function show(s) {
     if (!REPORT_STEPS.includes(s) || s === '3-1' || s === '3-2') return;
@@ -175,7 +181,7 @@ export function createReportScenario(hud, { onStep, auto = false } = {}) {
 
   function stop() { flow.bump(); stopTimers(); viewBox.replaceChildren(); step = 'idle'; }
 
-  return { start: () => openCamera(), show, press, rotate, voice, stop, get step() { return step; } };
+  return { start: () => openCamera(), takePicture, show, press, rotate, voice, stop, get step() { return step; } };
 
   // Shutter: a quick white flash over the viewfinder area.
   function flash() {

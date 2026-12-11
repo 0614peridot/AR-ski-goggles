@@ -7,11 +7,11 @@
  * Nothing advances on its own: every frame waits for the next press (flow.js). ?autoplay uses timers instead.
  *
  * Inputs (all routed to the open menu, otherwise to whichever scenario is active):
- *   press   — controller A / trigger, Enter / Space, click, voice "confirm" / "next"
- *   rotate  — controller thumbstick ← →, arrow keys (menu carousel, Add & Go ↔ Skip, severity, contacts)
- *   menu    — controller X, W or M (open / close the global menu), Esc closes · voice "menu" / "close menu"
+ *   press   — right-controller trigger / A, Enter / Space, click, voice "confirm" / "select"
+ *   rotate  — right-controller thumbstick ← →, arrow keys (menu carousel, Add & Go ↔ Skip, severity, contacts)
+ *   menu    — controller X, E, W or M (open / close the global menu), Esc closes · voice "menu" / "close menu"
  *   voice   — any button label on screen ("pick up", "dismiss", "add and go", "send report"…) presses it
- *   hold L  — key L, controller left grip (push-to-talk walkie, scenario 2)
+ *   walkie  — hold Q (L also supported), hold left-controller trigger (push-to-talk walkie, scenario 2)
  *   restart — R, controller B / Y      jump — 1…8 → 1-x · Shift+1…7 → 2-x · Alt+1…9,0,- → 3-1…3-11
  *                                              Alt+Shift+1…9,0 → 4-1…4-10
  */
@@ -29,11 +29,13 @@ import { VoiceFeedback } from '../ui/components/voice-feedback.js';
  * on screen (or the scenario handles it, e.g. "Capture" / "Done" echo their own feedback pill).
  */
 export const VOICE_PHRASES = [
-  'next', 'menu', 'close menu',
+  'next', 'before', 'previous', 'menu', 'close menu',
   'pick up', 'dismiss', 'end call', 'add and go', 'skip',                    // 1 · call from HQ
-  'capture', 'cancel', 'retake', 'record', 'done', 're-record', 'set severity', 'send report', // 3 · report
+  'take picture', 'take photo', 'capture', 'cancel', 'retake', 'record', 'done', 're-record', 'set severity', 'send report', // 3 · report
   'low', 'medium', 'high', 'critical',
-  'make a call', 'view more',                                               // 4 · ask for help
+  'make a call', 'send message', 'view more',                               // 4 · ask for help
+  'call chloe', 'call sam', 'call bennett', 'call ashley',
+  'message chloe', 'message sam', 'message bennett', 'message ashley',
   'message', 'photo', 'call', 'map', 'task',                                // global menu
 ];
 /** Frames that show their own "recognised" pill, so the generic one would be a duplicate. */
@@ -42,6 +44,7 @@ const MENU_FRAMES = ['3-1', '3-2', '4-1', '4-2'];
 
 export function createStory(hud, { onStep, auto = false } = {}) {
   let active = 'call';
+  const heldWalkieKeys = new Set();
   const opts = { onStep, auto };
   const call = createCallScenario(hud, { ...opts, onRoute: () => use('route').start() });
   const route = createRouteScenario(hud, opts);
@@ -53,14 +56,20 @@ export function createStory(hud, { onStep, auto = false } = {}) {
 
   // Menu items that have a scenario behind them.
   const TARGET = { photo: 'report', call: 'help', map: 'route' };
+  function openTarget(id) {
+    if (id === 'message') {
+      menu.close();
+      use('help').startMessage();
+      return true;
+    }
+    if (!TARGET[id]) return false;
+    menu.close();
+    use(TARGET[id]).start();
+    return true;
+  }
   const menu = createGlobalMenu(hud, {
     onStep,
-    onSelect: (id) => {
-      if (!TARGET[id]) return false;
-      menu.close();
-      use(TARGET[id]).start();
-      return true;
-    },
+    onSelect: openTarget,
   });
 
   function start() { menu.close(); use('call').start(); }
@@ -106,7 +115,7 @@ export function createStory(hud, { onStep, auto = false } = {}) {
     }, 650);
   }
 
-  /** Voice "confirm" / "next" = press, echoed in the Voice Feedback pill. */
+  /** Voice "confirm" / "select" = press, echoed in the Voice Feedback pill. */
   function confirm(word = 'Confirm') {
     if (menu.isOpen) { menu.press(); return; }
     const step = cur().step;
@@ -129,15 +138,34 @@ export function createStory(hud, { onStep, auto = false } = {}) {
 
   /** Any recognised voice phrase. */
   function command(cmd) {
+    if (cmd === 'next') { rotate(1); return; }
+    if (cmd === 'before' || cmd === 'previous') { rotate(-1); return; }
     if (cmd === 'menu') { toggleMenu(); return; }
     if (cmd === 'close menu') { if (menu.isOpen) toggleMenu(); return; }
+    if (cmd === 'take picture' || cmd === 'take photo') {
+      menu.close();
+      use('report').takePicture(cmd.replace(/\b\w/g, (c) => c.toUpperCase()));
+      return;
+    }
+    const contact = /^(call|message) (chloe|sam|bennett|ashley)$/.exec(cmd);
+    if (contact) {
+      menu.close();
+      const helper = use('help');
+      if (contact[1] === 'call') helper.callContact(contact[2], `Call ${contact[2].replace(/^./, (c) => c.toUpperCase())}`);
+      else helper.sendMessage(contact[2]);
+      return;
+    }
+    if (cmd === 'message' || cmd === 'send message') {
+      menu.close();
+      use('help').startMessage();
+      return;
+    }
     if (menu.isOpen) {
-      if (cmd === 'confirm' || cmd === 'next') menu.press();
+      if (cmd === 'confirm') menu.press();
       else menu.voice(cmd);
       return;
     }
     if (cmd === 'confirm') { confirm(); return; }
-    if (cmd === 'next') { confirm('Next'); return; }
     if (all[active].voice?.(cmd)) return;
     const hit = buttonFor(cmd);
     if (hit) { echo(hit.label, () => hit.button.isConnected && hit.button.click()); return; }
@@ -154,17 +182,30 @@ export function createStory(hud, { onStep, auto = false } = {}) {
       return;
     }
     const digit = /^Digit([1-9])$/.exec(e.code)?.[1];
+    const key = e.key.toLowerCase();
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); press(); }
     else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') rotate(e.key === 'ArrowLeft' ? -1 : 1);
-    else if (e.key === 'w' || e.key === 'W' || e.key === 'm' || e.key === 'M') toggleMenu();
+    else if (key === 'e' || key === 'w' || key === 'm') toggleMenu();
     else if (e.key === 'Escape' && menu.isOpen) toggleMenu();
-    else if (e.key === 'r' || e.key === 'R') restart();
-    else if (e.key === 'l' || e.key === 'L') holdStart();
-    else if (e.key === 'c' || e.key === 'C') confirm(); // same as saying "confirm" (no mic needed)
+    else if (key === 'r') restart();
+    else if (key === 'q' || key === 'l') {
+      heldWalkieKeys.add(key);
+      if (heldWalkieKeys.size === 1) holdStart();
+    }
+    else if (key === 'c') confirm(); // same as saying "confirm" (no mic needed)
     else if (digit && e.shiftKey) { const s = ROUTE_STEPS[+digit - 1]; if (s) show(s); }
     else if (digit) { const s = CALL_STEPS[+digit - 1]; if (s) show(s); }
   });
-  window.addEventListener('keyup', (e) => { if (e.key === 'l' || e.key === 'L') holdEnd(); });
+  const releaseWalkie = (key) => {
+    if (!heldWalkieKeys.delete(key) || heldWalkieKeys.size) return;
+    holdEnd();
+  };
+  window.addEventListener('keyup', (e) => releaseWalkie(e.key.toLowerCase()));
+  window.addEventListener('blur', () => {
+    if (!heldWalkieKeys.size) return;
+    heldWalkieKeys.clear();
+    holdEnd();
+  });
 
   return {
     start, restart, show, press, rotate, holdStart, holdEnd, confirm, command, toggleMenu,

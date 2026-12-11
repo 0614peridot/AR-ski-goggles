@@ -36,6 +36,7 @@ const mmss = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s %
 
 export function createHelpScenario(hud, { onStep, auto = false } = {}) {
   let step = 'idle';
+  let mode = 'call';
   let clock = null;
   let focus = 0; // focused contact index
   let seconds = 0;
@@ -53,7 +54,13 @@ export function createHelpScenario(hud, { onStep, auto = false } = {}) {
   const callee = () => CONTACTS[focus];
   const first = () => callee().name.split(' ')[0];
   const list = () => ContactList({
-    contacts: CONTACTS.map((c, i) => ({ ...c, state: i === focus ? 'focused' : 'default', onAction: () => { focus = i; call(); } })),
+    title: mode === 'message' ? 'Message Colleagues' : 'Call Colleagues',
+    contacts: CONTACTS.map((c, i) => ({
+      ...c,
+      state: i === focus ? 'focused' : 'default',
+      actionLabel: mode === 'message' ? '“Send Message”' : '“Make a Call”',
+      onAction: () => { focus = i; mode === 'message' ? sendMessage() : call(); },
+    })),
   });
   const activePanel = (s) => CallPanel({ state: 'active', title: callee().name, caption: mmss(s), onEnd: () => endCall() });
   const toast = () => Toast({ title: 'Help is on the way', caption: `${first()} is heading to ${LOCATION}` });
@@ -66,6 +73,7 @@ export function createHelpScenario(hud, { onStep, auto = false } = {}) {
 
   // ── Live flow — each frame holds until the next press (A / Enter / "confirm") ──
   const start = live(async () => {
+    mode = 'call';
     focus = 0;
     markerBox.replaceChildren();
     hud.set(hud.status, StatusBar(), { animate: false });
@@ -74,7 +82,7 @@ export function createHelpScenario(hud, { onStep, auto = false } = {}) {
   });
 
   function rotate(dir = 1) {
-    if (step !== '4-3') return;
+    if (step !== '4-3' && step !== 'message') return;
     focus = (focus + (dir < 0 ? CALLABLE - 1 : 1)) % CALLABLE;
     hud.set(hud.stack, list(), { animate: false });
   }
@@ -159,10 +167,56 @@ export function createHelpScenario(hud, { onStep, auto = false } = {}) {
     setStep('done');
   });
 
+  /** Message shortcut flow: choose a colleague, then send the preset rescue request. */
+  function startMessage(name) {
+    flow.bump(); stopTimers();
+    mode = 'message';
+    const wanted = contactIndex(name);
+    focus = wanted >= 0 ? wanted : 0;
+    markerBox.replaceChildren();
+    hud.set(hud.status, StatusBar(), { animate: false });
+    setStep('message');
+    hud.set(hud.stack, list());
+  }
+
+  function sendMessage(name) {
+    const wanted = contactIndex(name);
+    if (wanted >= 0) focus = wanted;
+    if (step !== 'message') startMessage(name);
+    setStep('message-sent');
+    hud.set(hud.stack, Toast({
+      title: `Message sent to ${first()}`,
+      caption: `Need toboggan at ${LOCATION}`,
+    }));
+    return true;
+  }
+
+  /** Call a named colleague directly, skipping menu and focus navigation. */
+  function callContact(name, said) {
+    const wanted = contactIndex(name);
+    if (wanted < 0 || wanted >= CALLABLE) return false;
+    flow.bump(); stopTimers();
+    mode = 'call';
+    focus = wanted;
+    markerBox.replaceChildren();
+    hud.set(hud.status, StatusBar(), { animate: false });
+    setStep('4-3');
+    hud.set(hud.stack, list(), { animate: false });
+    call(said || `Call ${first()}`);
+    return true;
+  }
+
+  function contactIndex(name = '') {
+    const wanted = String(name).trim().toLowerCase();
+    return CONTACTS.findIndex((c) => c.name.toLowerCase() === wanted || c.name.split(' ')[0].toLowerCase() === wanted);
+  }
+
   function press(said) {
     if (flow.advance()) return;
     said = typeof said === 'string' ? said : undefined;
     if (step === '4-3') call(said);
+    else if (step === 'message') sendMessage();
+    else if (step === 'message-sent') idle();
     else if (step === '4-5') talk();
     else if (step === '4-6') answer();
     else if (step === '4-7') endCall();
@@ -172,6 +226,7 @@ export function createHelpScenario(hud, { onStep, auto = false } = {}) {
 
   function voice(phrase) {
     if (phrase === 'make a call' && step === '4-3') { call('Make a call'); return true; }
+    if ((phrase === 'send message' || phrase === 'message') && step === 'message') { sendMessage(); return true; }
     return false;
   }
 
@@ -200,7 +255,7 @@ export function createHelpScenario(hud, { onStep, auto = false } = {}) {
 
   function stop() { flow.bump(); stopTimers(); markerBox.replaceChildren(); step = 'idle'; }
 
-  return { start, show, press, rotate, voice, stop, get step() { return step; } };
+  return { start, startMessage, sendMessage, callContact, show, press, rotate, voice, stop, get step() { return step; } };
 }
 
 function layer() { const d = document.createElement('div'); d.style.cssText = 'position:absolute;inset:0;'; return d; }

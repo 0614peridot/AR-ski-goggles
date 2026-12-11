@@ -14,8 +14,49 @@
 const VOSK_SCRIPT = 'https://cdn.jsdelivr.net/npm/vosk-browser@0.0.8/dist/vosk.js';
 const VOSK_MODEL = new URL('../voice/vosk-model-small-en-us-0.15.tar.gz', import.meta.url).href;
 
-/** Words the recogniser commonly hears for "confirm". */
-const CONFIRM = /\b(confirm(ed|s)?|conform|confirmation)\b/i;
+/**
+ * Small, deliberate aliases for universal confirm.  Keep this list conservative:
+ * broad homophones such as "conform" made normal conversation advance the UI.
+ */
+export const CORE_COMMAND_ALIASES = Object.freeze({
+  confirm: 'confirm',
+  select: 'confirm',
+});
+
+/** Normalise recognition output without turning a sentence containing a command into a command. */
+export function normalizeVoicePhrase(text = '') {
+  return String(text)
+    .toLowerCase()
+    .replace(/[“”"'’.,!?;:()[\]{}]/g, ' ')
+    .replace(/&/g, ' and ')
+    .replace(/[-_\s]+/g, ' ')
+    .trim();
+}
+
+/**
+ * Build an exact command matcher.  An utterance must be one complete configured
+ * phrase (or an explicit alias); unrelated sentences are intentionally ignored.
+ */
+export function createCommandMatcher(phrases = []) {
+  const commands = new Map(Object.entries(CORE_COMMAND_ALIASES));
+  for (const phrase of phrases) {
+    const normalized = normalizeVoicePhrase(phrase);
+    if (normalized) commands.set(normalized, phrase);
+  }
+  return (heard) => commands.get(normalizeVoicePhrase(heard));
+}
+
+/** Vosk marks words outside the grammar as [unk]; any such word invalidates the utterance. */
+export function matchVoskUtterance(raw = '', match) {
+  const text = String(raw);
+  return text.includes('[unk]') ? undefined : match(text);
+}
+
+/** Resolve a Vosk final, including its known empty-final behavior on Quest. */
+export function resolveVoskCommand(raw = '', partialCandidate, match) {
+  const text = String(raw);
+  return matchVoskUtterance(text, match) || (!text.trim() ? partialCandidate || undefined : undefined);
+}
 
 /**
  * @param {object} o
@@ -26,15 +67,14 @@ const CONFIRM = /\b(confirm(ed|s)?|conform|confirmation)\b/i;
  * @param {(state: 'unsupported'|'off'|'loading'|'listening'|'denied'|'error', detail?: string) => void} [o.onState]
  */
 export function createVoice({ onCommand, onState = () => {}, onHeard = () => {}, phrases = [], engine = 'vosk' }) {
-  const extra = [...phrases].sort((a, b) => b.length - a.length)
-    .map((p) => [p, new RegExp(`\\b${p.replace(/[-\s]+/g, '[-\\s]?')}\\b`, 'i')]);
-  const match = (t) => (CONFIRM.test(t) ? 'confirm' : extra.find(([, re]) => re.test(t))?.[0]);
+  const match = createCommandMatcher(phrases);
 
-  let lastFire = 0;
+  let lastFire = { key: '', at: 0 };
   const fire = (cmd, heard) => {
     const now = performance.now();
-    if (now - lastFire < 1200) return false; // one command per utterance
-    lastFire = now;
+    const key = `${cmd}\n${normalizeVoicePhrase(heard)}`;
+    if (key === lastFire.key && now - lastFire.at < 1000) return false;
+    lastFire = { key, at: now };
     onCommand(cmd, heard);
     return true;
   };
@@ -50,10 +90,12 @@ function vosk({ match, fire, onState, onHeard, phrases }) {
 
   let wanted = false;
   let ctx = null, stream = null, node = null, recognizer = null, model = null;
-  let firedThisUtterance = false;
-
+  let partialCandidate = null;
   // Only these words can be recognised; anything else becomes [unk].
-  const grammar = JSON.stringify([...new Set(['confirm', 'pick up', ...phrases.map((p) => p.replace(/-/g, ' '))]), '[unk]']);
+  const grammar = JSON.stringify([
+    ...new Set([...Object.keys(CORE_COMMAND_ALIASES), ...phrases.map(normalizeVoicePhrase)].filter(Boolean)),
+    '[unk]',
+  ]);
 
   async function start() {
     if (wanted) return;
@@ -73,17 +115,25 @@ function vosk({ match, fire, onState, onHeard, phrases }) {
       if (!wanted) return teardown();
       recognizer = new model.KaldiRecognizer(ctx.sampleRate, grammar);
       recognizer.on('partialresult', (m) => {
-        const t = (m.result?.partial || '').replace(/\[unk\]/g, '').trim();
+        const raw = m.result?.partial || '';
+        const t = raw.replace(/\[unk\]/g, '').trim();
         if (t) onHeard(t, false);
-        const cmd = !firedThisUtterance && match(t);
-        if (cmd && fire(cmd, t)) firedThisUtterance = true;
+        partialCandidate = raw.includes('[unk]') ? null : match(t) || null;
       });
       recognizer.on('result', (m) => {
-        const t = (m.result?.text || '').replace(/\[unk\]/g, '').trim();
+        const raw = m.result?.text || '';
+        const t = raw.replace(/\[unk\]/g, '').trim();
         if (t) onHeard(t, true);
-        const cmd = !firedThisUtterance && match(t);
+        // Act only on a completed utterance. A partial may briefly equal a command
+        // before becoming a longer, unrelated sentence. Unknown words also make
+        // the whole utterance ineligible: "please confirm" must not become
+        // "confirm" merely because the grammar represented "please" as [unk].
+        // Some Vosk/Quest combinations emit an exact partial followed by an
+        // empty final. Preserve that exact candidate, but never use it when the
+        // final contains unknown or additional words.
+        const cmd = resolveVoskCommand(raw, partialCandidate, match);
+        partialCandidate = null;
         if (cmd) fire(cmd, t);
-        firedThisUtterance = false; // utterance ended
       });
       const src = ctx.createMediaStreamSource(stream);
       node = ctx.createScriptProcessor(4096, 1, 1);
@@ -104,6 +154,7 @@ function vosk({ match, fire, onState, onHeard, phrases }) {
     stream?.getTracks().forEach((t) => t.stop());
     ctx?.close().catch(() => {});
     node = recognizer = stream = ctx = null;
+    partialCandidate = null;
   }
   function stop() { wanted = false; teardown(); onState('off'); }
 
@@ -123,7 +174,7 @@ function loadScript(src) {
 }
 
 // ── Web Speech API (browser built-in) ─────────────────────────────────────────
-function webSpeech({ match, fire, onState }) {
+function webSpeech({ match, fire, onState, onHeard }) {
   const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!Recognition) { onState('unsupported'); return stub(); }
 
@@ -152,11 +203,15 @@ function webSpeech({ match, fire, onState }) {
     for (let i = e.resultIndex; i < e.results.length; i++) {
       if (firedFor.has(i)) continue;
       const r = e.results[i];
-      const heard = [...r].map((a) => a.transcript).join(' | ');
-      const cmd = match(r[0].transcript) || match(heard);
+      const primary = r[0]?.transcript?.trim() || '';
+      if (primary) onHeard(primary, r.isFinal);
+      if (!r.isFinal) continue;
+      const alternatives = [...r].map((a) => a.transcript.trim()).filter(Boolean);
+      const hit = alternatives.map((heard) => ({ heard, cmd: match(heard) })).find(({ cmd }) => cmd);
+      const cmd = hit?.cmd;
       if (!cmd) continue;
       firedFor.add(i);
-      fire(cmd, r[0].transcript.trim());
+      fire(cmd, hit.heard);
     }
   };
 

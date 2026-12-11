@@ -16,8 +16,13 @@ const HUD_BLUE = 0x006bef;           // --hud-blue (blue-600)
 const BEAM_PX = 96;                 // design beam length (Figma 226:1309)
 const MID = Math.tan(2 * Math.PI / 180); // badge bottom at least 2° above the view's midline
 const XR_PX_ANGLE = 70 * Math.PI / 180 / 1920; // rad per HUD px in the headset (xr-hud spans 70° over 1920 px)
+const PIN_ANGULAR_SCALE = 0.65;     // world pins should read smaller than head-locked HUD cards
+const PIN_NEAR_START = 30;          // metres: begin shrinking further as the skier approaches
+const PIN_NEAR_END = 6;             // metres: closest-size target is reached
+const PIN_NEAR_SCALE = 0.55;        // 55% of the reduced size at very close range
 const ARROWS = 12, SPACING = 6, AHEAD = 7, FLOW = 3.5; // chevrons, m apart, first one m ahead, m/s drift
 const NAV_STEPS = ['2-1', '2-2', '2-3', '2-4', '2-5'];
+const PIN_STEPS = ['2-4', '2-5', '2-6', '2-7'];
 
 export function createWorldAr({ scene, slope }) {
   const group = new THREE.Group();
@@ -42,6 +47,8 @@ export function createWorldAr({ scene, slope }) {
   let caption = '';
   let drawing = false;
   let drawnAt = -1e9;
+  let pinReady = false;
+  let showPin = false;
 
   async function drawPin(text) {
     drawing = true;
@@ -55,7 +62,8 @@ export function createWorldAr({ scene, slope }) {
       pin.geometry.dispose();
       pin.geometry = g;
       pinTex.needsUpdate = true;
-      pin.visible = true;
+      pinReady = true;
+      pin.visible = showPin;
     } catch (e) { console.warn('[world-ar] pin', e); }
     drawing = false;
   }
@@ -87,7 +95,12 @@ export function createWorldAr({ scene, slope }) {
   return {
     group,
     /** Storyboard step → which world AR is shown. */
-    setStep(s) { navigating = NAV_STEPS.includes(s); },
+    setStep(s) {
+      navigating = NAV_STEPS.includes(s);
+      showPin = PIN_STEPS.includes(s);
+      pin.visible = showPin && pinReady;
+      beam.visible = pin.visible;
+    },
     /** @param {THREE.Camera} viewer  the camera actually rendering (XR camera in a session) */
     update(dt, viewer) {
       viewer.getWorldPosition(head);
@@ -97,10 +110,14 @@ export function createWorldAr({ scene, slope }) {
       const text = formatDistance(dist);
       const now = performance.now();
       if (text !== caption && !drawing && now - drawnAt > 700) { caption = text; drawnAt = now; drawPin(text); }
-      // Same apparent size as the head-locked HUD markers: rad per HUD px, in the headset or on the screen.
+      // Derive the angular scale from the head-locked HUD, then reduce it for world-space readability.
       const pxAngle = viewer.isArrayCamera ? XR_PX_ANGLE
         : (viewer.fov * Math.PI / 180 / window.innerHeight) * Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
-      const k = Math.max(dist, 6) * pxAngle;
+      // Start at 65% of the HUD marker's angular size. Inside 30 m, taper down again so the marker
+      // does not turn into a dominant screen-space card as the skier reaches the incident.
+      const nearT = THREE.MathUtils.smoothstep(dist, PIN_NEAR_END, PIN_NEAR_START);
+      const nearScale = THREE.MathUtils.lerp(PIN_NEAR_SCALE, 1, nearT);
+      const k = Math.max(dist, 1) * pxAngle * PIN_ANGULAR_SCALE * nearScale;
 
       // Badge + label always sit in the upper half of the view. The design beam is 96px; when the real
       // spot is lower in the view, the head rises straight up above it until its bottom reaches the

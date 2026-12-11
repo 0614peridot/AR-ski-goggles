@@ -46,3 +46,15 @@ Source: [`Error.md`](./Error.md)
 - [x] `call Sam` (also Chloe, Bennett, Ashley) selects the colleague and begins the call directly.
 - [x] Verify the expanded exact-match vocabulary and Quest empty-final fallback with deterministic matcher tests (15 cases).
 
+## XR HUD stability follow-up
+
+- [x] Keep the last valid XR HUD texture visible while a panel is fading in or out.
+- [x] Redraw the XR texture after panel animations finish instead of capturing a transparent transition frame.
+- [x] Ignore continuously animated world markers when deciding whether a HUD panel transition is still running.
+- [x] Track Quest controller state by handedness so a recreated `XRInputSource` cannot repeat the same held input.
+- [x] Require a stable 120 ms release before left X, right trigger, or stick direction can fire again.
+- [x] Add a 250 ms input-source grace period so one dropped frame cannot close/reopen the menu or interrupt push-to-talk.
+- [x] Verify held X, transient release, duplicated input source, stick hysteresis, and push-to-talk source-loss cases deterministically.
+- [ ] On Meta Quest 2, confirm one left-X press opens the menu, holding it leaves the menu open, and the next distinct press closes it.
+- [ ] On Meta Quest 2, confirm Camera, Message, and Call panels remain visible after selecting them.
+

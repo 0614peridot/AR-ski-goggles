@@ -4,9 +4,10 @@
  * The HUD stage (1920×1080 design space, built from the design-system components) is cloned into a
  * self-contained SVG <foreignObject> — every same-origin stylesheet rule, the icon SVGs and the Inter
  * font files are inlined — rasterised to a canvas and uploaded as a texture on a head-locked plane.
- * It re-renders only when the HUD DOM changes (or while an enter/leave animation is running).
+ * It re-renders when the HUD DOM changes and after enter/leave animations settle.
  */
 import * as THREE from 'three';
+import { createQuestInputMapper } from './xr-input.js';
 
 const FONT_BASE = 'https://cdn.jsdelivr.net/npm/@fontsource/inter@4.5.15/files/inter-latin-';
 const FONT_WEIGHTS = [400, 600, 700];
@@ -78,16 +79,21 @@ export function createXrHud({ renderer, camera, hud }) {
   function update() {
     if (!enabled || !styleText) return;
     if (placement === 'screen') place('screen');
-    const animating = hud.stage.getAnimations({ subtree: true }).length > 0;
-    // A texture captured near the transparent end of a leave animation can look
-    // like the whole HUD vanished. Always capture the settled DOM on the first
-    // frame after all enter/leave animations finish.
-    if (wasAnimating && !animating) dirty = true;
+    // Only panel transitions can temporarily produce a transparent HUD frame.
+    // World-space route markers may animate continuously, even though they are
+    // hidden from the 3D glass, so they must not block texture refreshes.
+    const animating = [hud.status, hud.stack, hud.menu]
+      .some((slot) => slot.getAnimations({ subtree: true }).length > 0);
+    // Never upload a fade-out frame to the headset. Quest can finish the async
+    // SVG decode after the next panel is already present, leaving a transparent
+    // texture on screen. Keep the last good texture until animations settle.
+    if (animating) { wasAnimating = true; return; }
+    if (wasAnimating) dirty = true;
     wasAnimating = animating;
     const now = performance.now();
     if (busy && now - busySince > 2000) busy = false; // a render that never finished must not freeze the HUD
     if (now - lastDraw > 1000) dirty = true;          // and redraw at least once a second, whatever happened
-    if ((dirty || animating) && !busy) {
+    if (dirty && !busy) {
       dirty = false;
       busy = true; busySince = now; lastDraw = now;
       rasterise().catch((e) => console.warn('[xr-hud]', e)).finally(() => { busy = false; });
@@ -228,60 +234,13 @@ async function buildStyles() {
  * push-to-talk requires.
  */
 export function bindXrInput(renderer, { press, rotate, restart, menu = () => {}, holdStart = () => {}, holdEnd = () => {} }) {
-  const prev = new Map();
-  const releaseAll = () => {
-    if ([...prev.values()].some((state) => state.talking)) holdEnd();
-    prev.clear();
-  };
-  renderer.xr.addEventListener('sessionstart', releaseAll);
-  renderer.xr.addEventListener('sessionend', releaseAll);
+  const mapper = createQuestInputMapper({ press, rotate, restart, menu, holdStart, holdEnd });
+  renderer.xr.addEventListener('sessionstart', mapper.reset);
+  renderer.xr.addEventListener('sessionend', mapper.reset);
 
   return function poll() {
     const session = renderer.xr.getSession();
     if (!session) return;
-    const seen = new Set();
-    for (const src of session.inputSources) {
-      const gp = src.gamepad;
-      if (!gp) continue;
-      seen.add(src);
-      const left = src.handedness === 'left';
-      const right = src.handedness === 'right';
-      const p = prev.get(src) || { stickLatched: false, trigger: false, xButton: false, upper: false, talking: false };
-
-      // The WebXR standard mapping reserves axes 0/1 for a touchpad and 2/3
-      // for the thumbstick. Some runtimes omit the unused touchpad pair.
-      const x = gp.axes.length >= 4 ? (gp.axes[2] ?? 0) : (gp.axes[0] ?? 0);
-      const magnitude = Math.abs(x);
-      let stickLatched = p.stickLatched;
-      if (!stickLatched && right && magnitude >= 0.65) {
-        rotate(Math.sign(x));
-        stickLatched = true;
-      } else if (stickLatched && magnitude <= 0.35) {
-        stickLatched = false;
-      }
-
-      const trigger = !!gp.buttons[0]?.pressed;
-      if (right && trigger && !p.trigger) press();
-
-      const xButton = left && !!gp.buttons[4]?.pressed;
-      if (xButton && !p.xButton) menu();
-
-      const talking = left && trigger;
-      if (talking && !p.talking) holdStart();
-      if (!talking && p.talking) holdEnd();
-
-      const upper = !!gp.buttons[5]?.pressed; // right B / left Y
-      if (upper && !p.upper) restart();
-
-      prev.set(src, { stickLatched, trigger, xButton, upper, talking });
-    }
-
-    // A controller can disappear while its trigger is held (sleep, tracking
-    // loss, Meta menu). Always close the walkie gate instead of leaving it on.
-    for (const [src, state] of prev) {
-      if (seen.has(src)) continue;
-      if (state.talking) holdEnd();
-      prev.delete(src);
-    }
+    mapper.poll(session.inputSources);
   };
 }

@@ -25,10 +25,20 @@ export function createQuestInputMapper(
 ) {
   const states = { left: handState(), right: handState() };
   let talking = false;
+  let lastRightSelectAt = -Infinity;
+
+  const firePress = (now) => {
+    // Quest may expose the same physical trigger through both Gamepad polling
+    // and the WebXR selectstart event. Whichever arrives first owns the press.
+    if (now - lastRightSelectAt < releaseDebounceMs) return;
+    lastRightSelectAt = now;
+    press();
+  };
 
   function reset() {
     if (talking) holdEnd();
     talking = false;
+    lastRightSelectAt = -Infinity;
     states.left = handState();
     states.right = handState();
   }
@@ -59,7 +69,7 @@ export function createQuestInputMapper(
       const face = updateButton(state.face, sample.face, now, releaseDebounceMs);
       const upper = updateButton(state.upper, sample.upper, now, releaseDebounceMs);
 
-      if (hand === 'right' && trigger.pressed) press();
+      if (hand === 'right' && trigger.pressed) firePress(now);
       if (hand === 'left' && face.pressed) menu();
       if (upper.pressed) restart();
 
@@ -74,7 +84,17 @@ export function createQuestInputMapper(
     }
   }
 
-  return { poll, reset };
+  /** Fallback for runtimes whose Gamepad button state is missing or delayed. */
+  function select(inputSource, now = performance.now()) {
+    if (inputSource?.handedness !== 'right') return;
+    const trigger = states.right.trigger;
+    trigger.down = true;
+    trigger.releaseSince = null;
+    states.right.seenAt = now;
+    firePress(now);
+  }
+
+  return { poll, reset, select };
 }
 
 function collectByHand(inputSources) {

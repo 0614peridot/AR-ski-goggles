@@ -186,9 +186,14 @@ export function createReportScenario(hud, { onStep, auto = false } = {}) {
   // Shutter: a quick white flash over the viewfinder area.
   function flash() {
     const f = positioned(document.createElement('div'), 0, 0);
+    f.dataset.xrTransient = '';
     f.style.cssText += 'width:1920px;height:1080px;background:var(--base-white);';
     hud.world.append(f);
-    f.animate([{ opacity: 0.85 }, { opacity: 0 }], { duration: 380, easing: 'ease-out' }).finished.finally(() => f.remove());
+    const remove = () => f.remove();
+    f.animate([{ opacity: 0.85 }, { opacity: 0 }], { duration: 380, easing: 'ease-out' }).finished.finally(remove);
+    // Quest can occasionally fail to settle a Web Animation promise after a
+    // visibility/session change. Always remove the flash independently too.
+    setTimeout(remove, 500);
   }
 }
 

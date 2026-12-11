@@ -58,3 +58,12 @@ Source: [`Error.md`](./Error.md)
 - [ ] On Meta Quest 2, confirm one left-X press opens the menu, holding it leaves the menu open, and the next distinct press closes it.
 - [ ] On Meta Quest 2, confirm Camera, Message, and Call panels remain visible after selecting them.
 
+## XR photo interaction follow-up
+
+- [x] Ignore infinite listening/pulse animations when deciding whether the XR HUD can redraw.
+- [x] Add a deduplicated WebXR `selectstart` fallback when Quest omits or delays the Gamepad trigger state.
+- [x] Exclude the desktop shutter flash from the rasterized XR texture.
+- [x] Add a timeout fallback so the shutter flash is removed even if Quest stalls the animation promise.
+- [ ] On Meta Quest 2, confirm trigger selection updates the Photo screen while `Listening` is pulsing.
+- [ ] On Meta Quest 2, take several photos and confirm no white rectangle remains in the HUD.
+

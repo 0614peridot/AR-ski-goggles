@@ -83,7 +83,7 @@ export function createXrHud({ renderer, camera, hud }) {
     // World-space route markers may animate continuously, even though they are
     // hidden from the 3D glass, so they must not block texture refreshes.
     const animating = [hud.status, hud.stack, hud.menu]
-      .some((slot) => slot.getAnimations({ subtree: true }).length > 0);
+      .some((slot) => slot.getAnimations({ subtree: true }).some(isFiniteTransition));
     // Never upload a fade-out frame to the headset. Quest can finish the async
     // SVG decode after the next panel is already present, leaving a transparent
     // texture on screen. Keep the last good texture until animations settle.
@@ -173,9 +173,19 @@ function cloneWithLiveStyles(src) {
     b[i].style.top = cs.top;
     b[i].style.transition = 'none';
   });
+  // Desktop-only effects such as the camera shutter flash must never be baked
+  // into the headset texture. An async SVG decode can otherwise finish after
+  // the effect is gone and leave its white frame stuck on the XR HUD.
+  dst.querySelectorAll('[data-xr-transient]').forEach((el) => el.remove());
   // <img> sources must be inlined too (photos in later scenarios).
   b.forEach((el) => { if (el.tagName === 'IMG' && el.src && !el.src.startsWith('data:')) el.setAttribute('src', inlineCache.get(el.src) || el.src); });
   return dst;
+}
+
+/** Enter/leave and carousel transitions finish; listening/pulse animations do not. */
+function isFiniteTransition(animation) {
+  const endTime = animation.effect?.getComputedTiming?.().endTime;
+  return Number.isFinite(endTime);
 }
 
 const inlineCache = new Map(); // absolute URL → data: URL
@@ -235,7 +245,10 @@ async function buildStyles() {
  */
 export function bindXrInput(renderer, { press, rotate, restart, menu = () => {}, holdStart = () => {}, holdEnd = () => {} }) {
   const mapper = createQuestInputMapper({ press, rotate, restart, menu, holdStart, holdEnd });
-  renderer.xr.addEventListener('sessionstart', mapper.reset);
+  renderer.xr.addEventListener('sessionstart', () => {
+    mapper.reset();
+    renderer.xr.getSession()?.addEventListener('selectstart', (event) => mapper.select(event.inputSource));
+  });
   renderer.xr.addEventListener('sessionend', mapper.reset);
 
   return function poll() {
